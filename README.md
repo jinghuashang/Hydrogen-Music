@@ -2,292 +2,243 @@
 
 <p align="center">
   <a href="https://github.com/jinghuashang/Hydrogen-Music" target="_blank">
-    <img src="img/icon.png" alt="Hydrogen Music Logo" width="130" height="130" style="border-radius: 28px; box-shadow: 0 8px 24px rgba(0,0,0,0.12);" />
+    <img src="img/icon.png" alt="Hydrogen Music" width="112" height="112" style="border-radius: 24px;" />
   </a>
 </p>
 
-<h1 align="center" style="font-weight: 700; border-bottom: none; margin-top: 16px; margin-bottom: 8px;">Hydrogen Music</h1>
+<h1 align="center" style="border-bottom: none;">Hydrogen Music</h1>
 
 <p align="center">
-  <strong>轻盈 · 纯粹 · 全能 —— 现代化高颜值明日方舟工业风格第三方网易云音乐播放器</strong>
+  基于 Electron + Vue 3 的第三方网易云音乐客户端，支持桌面端、Web / NAS 私有网关与 Flutter Android 端。
 </p>
 
-
 <p align="center">
-  <a href="https://github.com/vuejs/core"><img src="https://img.shields.io/badge/Vue-3.x-42b883.svg?style=flat-square&logo=vue.js" alt="Vue 3" /></a>
-  <a href="https://vitejs.dev/"><img src="https://img.shields.io/badge/Vite-5.x-646cff.svg?style=flat-square&logo=vite" alt="Vite" /></a>
-  <a href="https://www.electronjs.org/"><img src="https://img.shields.io/badge/Electron-Desktop-47848F.svg?style=flat-square&logo=electron" alt="Electron" /></a>
-  <a href="https://pinia.vuejs.org/"><img src="https://img.shields.io/badge/Pinia-Store-ffd859.svg?style=flat-square&logo=pinia" alt="Pinia" /></a>
+  <a href="https://github.com/vuejs/core"><img src="https://img.shields.io/badge/Vue-3.5-42b883.svg?style=flat-square&logo=vue.js" alt="Vue 3.5" /></a>
+  <a href="https://vitejs.dev/"><img src="https://img.shields.io/badge/Vite-8.x-646cff.svg?style=flat-square&logo=vite" alt="Vite 8" /></a>
+  <a href="https://www.electronjs.org/"><img src="https://img.shields.io/badge/Electron-44.x-47848F.svg?style=flat-square&logo=electron" alt="Electron" /></a>
+  <a href="https://pinia.vuejs.org/"><img src="https://img.shields.io/badge/Pinia-4.x-ffd859.svg?style=flat-square&logo=pinia" alt="Pinia" /></a>
   <a href="https://github.com/jinghuashang/Hydrogen-Music/releases"><img src="https://img.shields.io/github/v/release/jinghuashang/Hydrogen-Music?style=flat-square&color=blue" alt="Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg?style=flat-square" alt="License" /></a>
-  <a href="https://github.com/jinghuashang/Hydrogen-Music"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Web%2FNAS-orange.svg?style=flat-square" alt="Platform" /></a>
+  <a href="https://github.com/jinghuashang/Hydrogen-Music"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Android%20%7C%20Web%2FNAS-orange.svg?style=flat-square" alt="Platform" /></a>
+  <a href="./README-Android.md"><img src="https://img.shields.io/badge/Android-Flutter-02569B.svg?style=flat-square&logo=flutter" alt="Android Flutter" /></a>
 </p>
 
 <p align="center">
-  <a href="#-特性亮点">✨ 特性亮点</a> •
-  <a href="#-界面预览">🖼️ 界面预览</a> •
-  <a href="#-双端形态与能力矩阵">📊 双端能力</a> •
-  <a href="#-获取与安装">📦 下载安装</a> •
-  <a href="#-nas--web-私有化部署">🌐 私有部署</a> •
-  <a href="#-开发者指南">🛠️ 开发者指南</a> •
-  <a href="#-开源致谢">💖 鸣谢</a>
+  <a href="#-功能">✨ 功能</a> ·
+  <a href="#-界面预览">🖼️ 界面预览</a> ·
+  <a href="#-多端形态与能力矩阵">📊 多端能力</a> ·
+  <a href="#-下载与安装">📦 下载安装</a> ·
+  <a href="#-web--nas-部署">🌐 私有部署</a> ·
+  <a href="#-本地开发">🛠️ 本地开发</a> ·
+  <a href="#-致谢">💖 致谢</a>
 </p>
 
 </div>
 
----
-
-> **🌱 致敬与溯源声明**：  
-> 本项目源于并致敬上游项目 [Kaidesuyo/Hydrogen-Music](https://github.com/Kaidesuyo/Hydrogen-Music)。在此基础上，本项目持续进行了深度的现代化架构升级、Web/NAS 双模网关重构、UNM 无损音质提权以及全方位 UI/UX 体验打磨。感谢原作者奠定的基石！
-
-## 💡 为什么选择 Hydrogen Music？
-
-
-不同于传统的客户端套壳与千篇一律的极简播放器，**Hydrogen Music** 深度打通了 **桌面端原生能力** 与 **私有云 Web / NAS 网关** 双模形态。在兼具 **Apple Music** 级精致流体质感的同时，融合 **明日方舟工业风格** 并加入 **多源无损音质提权**、**Bilibili 高清 MV 生态联动**、**WASM 离线声学听歌识曲**、**实时双人一起听** 以及 **复古与现代碰撞的 Heartbeat 心动模式**，让每一次聆听都赏心悦目。
+> 本项目衍生自 [Kaidesuyo/Hydrogen-Music](https://github.com/Kaidesuyo/Hydrogen-Music)，在其基础上重构了 Web / NAS 双模网关、UNM 音质调度、一起听、桌面/任务栏歌词以及独立 Flutter Android 客户端。
 
 ---
 
-## ✨ 特性亮点
+## ✨ 功能
 
-Hydrogen Music 深度融合了现代视听交互与全栈工程架构，带来以下核心特色功能体验：
+### 🔍 发现、曲库与账号
+- **首页与发现**：首页轮播图、推荐歌单、新歌速递、每日推荐歌曲、12+ 官方排行榜及歌单分类浏览。
+- **多维搜索**：支持单曲、专辑、歌手、歌单与 MV 检索，可配置单页返回数量。
+- **账号与音乐库**：支持扫码、手机、邮箱与 Cookie 登录；管理个人创建/收藏歌单、红心歌曲、收藏专辑/歌手/MV、网易云盘（浏览、播放与上传）以及最近一周 / 所有时间维度的个人听歌排行。
 
-### 🎨 轻盈美学 · 沉浸视听
-- **流体卡片设计**：现代化 Bento 卡片式布局、半调网点纹理（Halftone）与细腻的毛玻璃光影效果。
-- **全屏沉浸歌词**：流畅歌词滚动动效，支持 **双语翻译**、**罗马音/拼音标注**、字体自由切换与时间轴交互。
-- **定制精选字体**：内置并支持外部扩展 Source Han Sans、Gilroy、Geometos、Bender 等个性化艺术字体。
+### 🎵 播放、歌词与解锁
+- **音质与播放控制**：基于 Howler 音频驱动，支持标准 / 较高 / 极高 / 无损（FLAC）/ Hi-Res 音质切换，提供顺序、列表循环、单曲循环与随机播放模式，支持队列管理、封面模糊背景与睡眠定时（倒计时淡出暂停）。
+- **歌词系统**：支持逐行/逐字滚动歌词、点击跳转、双语翻译与罗马音/拼音注音、酷狗歌词自动补全、字号与间奏调节，以及独立的悬浮桌面歌词窗口和 Windows 任务栏嵌入歌词。
+- **多源解锁（UNM）**：内置 `@unblockneteasemusic/server`，在官方音源不可用或仅限试听时，自动匹配酷我、酷狗、QQ、咪咕、Bilibili、波点等音源并优先选取最高可用码率（`SELECT_MAX_BR`）。
 
-### 🎧 多源解锁 · 极致音质
-- **内置 UNM 多源调度**：深度集成 UnblockNeteaseMusic，聚合酷我、酷狗、QQ、咪咕、Bilibili、波点等多平台音源。
-- **自动音质提权**：智能匹配最高可用码率（`SELECT_MAX_BR`），自动优先获取高规格无损 FLAC / Hi-Res 音质。
+### 📻 特色模式与工具
+- **Heartbeat 心动模式**：独立的私人 FM 播放界面，集成动态背景、全屏滚动歌词（翻译/罗马音开关）、进度拖拽、音量滑块、睡眠定时、红心收藏与跳过。
+- **一起听（双人同步）**：支持创建或通过邀请链接/房间号加入房间，自动恢复账号已有房间；3 秒轮询状态、30 秒心跳保活、回声过滤与同步滚动歌词。
+- **Bilibili MV**：支持歌曲关联 Bilibili 视频搜索与解析，内置 Plyr 播放器，支持播放页视频背景切换与视频下载。
+- **听歌识曲**：内置本地 WebAssembly 声学指纹模块（`afp.wasm`），通过麦克风录音识别当前环境歌曲。
 
-### 📻 Heartbeat · 心动调频 (私人 FM)
-- **沉浸式画框美学**：极具设计感的相框大封套排版与半调网点背景，开启专属的 *"A Daily Music Journey"* 音乐漫游。
-- **全屏视听联动**：高帧率动态歌词滚动，支持一键切换 **双语翻译 (`译`)** 与 **罗马音/拼音注音 (`ABC`)**。
-- **贴心交互底栏**：集成高精度时间轴拖拽、独立音量滑块、智能 **睡眠定时器 (`⏱`)**、红心快速收藏 (`❤️`) 与垃圾桶跳过 (`🗑️`)。
-
-### 🎧 一起听 · 双人同步房间 (Preview)
-- **独立页面**：新增「一起听」独立页面与导航入口，支持创建房间、粘贴邀请链接/房间号加入、自动恢复账号已有房间。
-- **官方双人协议**：3 秒轮询房间状态与共享列表，30 秒心跳；同步播放/暂停、切歌、拖动进度、播放模式与共享队列。
-- **回声过滤**：过滤自己发出的播放命令并按命令签名去重；加入正在播放的房间时按服务端时间戳外推进度，避免从旧位置开始。
-- **心动同款歌词**：房间内直接展示滚动歌词，支持 **双语翻译**、**罗马音** 开关与当前行高亮，歌词使用 120ms 独立时钟跟唱。
-- **完整房间面板**：成员列表、邀请链接复制、共享队列、重新同步、结束/退出房间，均在同一页面完成。
-
-### 🏆 独立排行榜单 · 炫彩卡片矩阵
-- **聚合全网权威榜单**：深度直连网易云官方 12+ 核心榜单（飙升榜、新歌榜、原创榜、热歌榜、古典榜、电音榜、中文说唱榜、实时分享榜、潮流风向榜、音乐合伙人推荐榜等）。
-- **多彩渐变 Bento 卡片**：独特的炫彩渐变悬浮卡片流设计，卡片清晰标注各榜单实时更新周期（如“刚刚更新”、“每周四更新”、“更新88首”）。
-- **流畅沉浸交互**：支持一键「播放全部」、双击秒播，搭配平滑淡入淡出 (`tl-fade`) 转场动画。
-
-### 📈 听歌排行 · 个人专属音乐足迹
-- **智能偏好追踪**：精准统计用户的单曲循环频次与听歌历史偏好，留住每一次与旋律的共鸣。
-- **双时间维度回溯**：支持 **「最近一周」** 与 **「所有时间」** 自由切换，清晰展现每首歌曲的累计播放次数（如“播放 12 次”）。
-
-### 🎬 视听联动 · Bilibili MV 矩阵
-- **MV 生态无缝整合**：集成 Bilibili 高清视频解析与播放能力，告别画质模糊。
-- **定制多媒体播放器**：基于 Plyr 打造的深度定制视频播放器，享受剧场级视听共鸣。
-
-### 🔍 声学指纹 · WASM 听歌识曲
-- **本地 WebAssembly 算法引擎**：搭载高性能 WASM 声学指纹提取算法。
-- **实时音频频谱分析**：支持麦克风录音秒级精准识别，轻松找回耳畔掠过的旋律。
-
-### 📁 本地音乐 · 智能媒体库
-- **智能递归扫描**：依托 `music-metadata` 与 `node-taglib-sharp`，极速提取本地音频元数据与内嵌封面。
-- **任务式下载管理**：支持单曲与批量离线高品质音频文件下载。
-
-### ⚡ 双模架构 · 全端覆盖
-- **全平台支持**：提供 Windows（安装版/便携版）、macOS 桌面客户端。
-- **Web / NAS 一体化**：自带 Node.js 网关，支持 Docker、Linux systemd 守护进程与 Vercel 部署。
+### 💻 本地曲库、桌面集成与多端形态
+- **本地音乐与下载**：基于 `music-metadata` 与 `node-taglib-sharp` 递归扫描本地文件夹，按文件夹/歌手/专辑分类并读取内嵌封面；支持单曲及批量下载，可选随歌保存封面、信息与歌词。
+- **桌面端集成**：支持自定义应用内及系统全局快捷键（播放/暂停、切歌、音量、快进/后退 3 秒）、系统托盘与关闭行为设置、自定义字体，以及 GitHub Release 自动更新、镜像测速/代理与运行日志落盘。
+- **多端覆盖**：提供 Windows / macOS 桌面端、Express Web/NAS 网关（支持服务端扫盘、SSE 推送与配置同步）、Vercel 静态托管，以及独立的 Flutter Android 客户端。
 
 ---
 
 ## 🖼️ 界面预览
 
-以下为 Hydrogen Music 桌面客户端实际运行界面截图：
-
 <div align="center">
 
-| 首页探索 · 发现音乐 | 沉浸式动态歌词 |
-|:---:|:---:|
-| <img src="img/home.png" alt="首页探索" width="100%" /> | <img src="img/lyric2.png" alt="动态歌词" width="100%" /> |
+| 首页 | 歌词 |
+| :---: | :---: |
+| <img src="img/home.png" alt="首页" width="100%" /> | <img src="img/lyric2.png" alt="歌词" width="100%" /> |
 
-| Heartbeat · 心动模式 (私人 FM) | 歌单与媒体库详情 |
-|:---:|:---:|
-| <img src="img/FMradio.jpg" alt="心动模式 私人FM" width="100%" /> | <img src="img/playlist.png" alt="歌单详情" width="100%" /> |
+| Heartbeat 心动模式 | 歌单详情 |
+| :---: | :---: |
+| <img src="img/FMradio.jpg" alt="Heartbeat 心动模式" width="100%" /> | <img src="img/playlist.png" alt="歌单详情" width="100%" /> |
 
-| 一起听 · 双人同步房间与滚动歌词 |
-|:---:|
-| <img src="img/listen-together.png" alt="一起听 双人同步房间" width="100%" /> |
+| 排行榜 | 听歌排行 |
+| :---: | :---: |
+| <img src="img/ranking.jpg" alt="排行榜" width="100%" /> | <img src="img/musiccharts.jpg" alt="听歌排行" width="100%" /> |
 
-| 独立排行榜单 · 炫彩卡片矩阵 | 个人听歌排行 · 偏好足迹 |
-|:---:|:---:|
-| <img src="img/ranking.jpg" alt="独立排行榜单" width="100%" /> | <img src="img/musiccharts.jpg" alt="听歌排行" width="100%" /> |
+| 一起听 | Bilibili MV |
+| :---: | :---: |
+| <img src="img/listen-together.png" alt="一起听" width="100%" /> | <img src="img/music_video.png" alt="Bilibili MV" width="100%" /> |
 
-| Bilibili 高清 MV 视频联动 |
-|:---:|
-| <img src="img/music_video.png" alt="MV 视频播放" width="85%" /> |
 </div>
 
 ---
 
-## 📊 双端形态与能力矩阵
+## 📊 多端形态与能力矩阵
 
-Hydrogen Music 支持 **Electron 桌面原生模式** 与 **Web / NAS 自托管网关模式**：
+Hydrogen Music 包含 **Electron 桌面端**、**Flutter Android 端** 与 **Web / NAS 网关端**（以及基于静态托管的 Vercel 模式）：
 
-| 功能维度 | 桌面客户端 (Electron) | 私有云网关版 (Web / NAS) | Vercel 静态托管 |
-| :--- | :---: | :---: | :---: |
-| **网易云核心音乐播放** | ✅ | ✅ | ✅ |
-| **账号登录 (扫码 / Cookie / 手机)** | ✅ | ✅ | ✅ |
-| **沉浸式歌词 (翻译 / 罗马音)** | ✅ | ✅ | ✅ |
-| **Heartbeat 心动模式 (私人 FM)** | ✅ | ✅ | ✅ |
-| **一起听 (双人同步房间)** | ✅ | ✅ | ⚠️ (需外部 API 支持) |
-| **独立排行榜单 (12+ 官方权威榜)** | ✅ | ✅ | ✅ |
-| **个人听歌排行统计 (周榜 / 总榜)** | ✅ | ✅ | ✅ |
-| **Bilibili MV 视频联动播放** | ✅ | ✅ | ✅ |
-| **UNM 多源音源解锁** | ✅ (内置自启) | ✅ (网关直连) | ⚠️ (需配置外部后端) |
-| **WASM 录音听歌识曲** | ✅ | ✅ | ✅ (需 HTTPS 麦克风权限) |
-| **本地音频文件夹扫描** | ✅ (本地磁盘) | ✅ (NAS 服务器磁盘) | ❌ |
-| **音频下载管理器** | ✅ (本地保存) | ✅ (存入服务端磁盘) | ❌ |
-| **系统托盘 / 全局快捷键** | ✅ | ❌ | ❌ |
-| **窗口吸附与状态记忆** | ✅ | ❌ | ❌ |
-| **运行日志落盘 (设置页开关，全量日志)** | ✅ (userData/logs) | ✅ (data/logs) | ❌ |
----
-
-## 📦 获取与安装
-
-本项目为各主流操作系统提供开箱即用的原生桌面客户端及免安装便携版本：
-
-### 💻 桌面客户端 (推荐)
-
-前往 [GitHub Releases](https://github.com/jinghuashang/Hydrogen-Music/releases) 下载最新发行版：
-
-- **Windows**: 下载 `.exe` 安装程序或 `.zip` 便携免安装版。
-- **macOS**: 下载 `.dmg` 镜像安装包（支持 Apple Silicon 与 Intel 芯片）。
+| 功能维度 | 桌面客户端 (Electron) | Android 客户端 (Flutter) | 私有云网关版 (Web / NAS) | Vercel 静态托管 |
+| :--- | :---: | :---: | :---: | :---: |
+| **网易云音乐播放** | ✅ | ✅ | ✅ | ✅ |
+| **账号登录（扫码 / 手机 / Cookie）** | ✅ | ✅（含邮箱与网页登录） | ✅ | ✅ |
+| **滚动歌词（翻译 / 罗马音）** | ✅ | ✅（翻译 ✅ / 罗马音 ❌） | ✅ | ✅ |
+| **Heartbeat 心动模式（私人 FM）** | ✅ | ✅ | ✅ | ✅ |
+| **一起听（双人同步房间）** | ✅ | ⚠️（基础房间，完整同步待补） | ✅ | ⚠️（需外部 API） |
+| **官方排行榜单（12+ 榜单）** | ✅ | ✅ | ✅ | ✅ |
+| **个人听歌排行（周榜 / 总榜）** | ✅ | ✅ | ✅ | ✅ |
+| **Bilibili MV 播放** | ✅ | ⚠️（网易云 MV，非 Bilibili） | ✅ | ✅ |
+| **UNM 多源音源解锁** | ✅（内置自启） | ⚠️（酷我 / 酷狗） | ✅（网关直连） | ⚠️（需外部后端） |
+| **WASM 听歌识曲** | ✅ | ❌ | ✅ | ✅（需 HTTPS） |
+| **本地音频扫描** | ✅（本地磁盘） | ❌ | ✅（NAS 磁盘） | ❌ |
+| **音频下载管理** | ✅ | ❌ | ✅（服务端磁盘） | ❌ |
+| **后台播放 / 系统媒体控制** | ✅ | ✅（`audio_service`） | ✅ | ✅ |
+| **云盘浏览 / 播放** | ✅ | ⚠️（暂不支持上传） | ✅ | ✅ |
+| **托盘 / 全局快捷键 / 桌面歌词** | ✅ | ❌ | ❌ | ❌ |
+| **运行日志落盘** | ✅（`userData/logs`） | ⚠️（应用私有目录） | ✅（`data/logs`） | ❌ |
 
 ---
 
-## 🌐 NAS / Web 私有化部署
+## 📦 下载与安装
 
-Hydrogen Music 提供了轻量独立的 Node.js Gateway 服务，非常适合常驻部署于 NAS（群晖 Synology、QNAP、Unraid、TrueNAS）、家庭服务器或 VPS。
+### 💻 桌面客户端
 
-### 方式一：Node.js 原生运行
+前往 [GitHub Releases](https://github.com/jinghuashang/Hydrogen-Music/releases) 下载对应平台安装包：
+
+- **Windows**：NSIS 安装包（`.exe`）、便携版（`.exe`）或压缩包（`.zip`）
+- **macOS**：`.dmg` 或 `.zip`（Apple Silicon / Intel）
+
+### 📱 Android 客户端（Flutter）
+
+Android 客户端基于 **Flutter**，使用纯 Dart 直连网易云接口，无需内置 Node 运行时或外部网关。
+
+- **开源状态**：Android 端代码**暂不开源**，仅通过 Releases 发布安装包。
+- **下载**：前往 [GitHub Releases](https://github.com/jinghuashang/Hydrogen-Music/releases) 下载 Flutter 版 `.apk`（当前预览：`v0.2.6c` / versionCode `10042`）
+- **详情与截图**：见 [README-Android.md](./README-Android.md)
+- **功能范围**：首页、搜索、歌单/专辑/艺人主页、每日推荐、私人 FM、排行榜、云盘浏览与播放、一起听（基础房间）、完整歌词、后台媒体控制、消息中心与私信回复、网易云 MV、关注的艺人及用户主页；暂不支持本地音乐、下载管理与听歌识曲。
+
+---
+
+## 🌐 Web / NAS 部署
+
+适合部署在 NAS（群晖、QNAP、Unraid、TrueNAS）、家庭服务器或 Linux VPS。
+
+### 🚀 Node.js 直接运行
 
 ```bash
-# 1. 克隆代码仓库并安装依赖
 git clone https://github.com/jinghuashang/Hydrogen-Music.git
 cd Hydrogen-Music
 npm install
 
-# 2. 构建 Web 前端静态资源
+# 构建 Web 静态资源
 npm run web:build
 
-# 3. 启动私有云网关服务 (默认端口: 37890)
+# 启动网关服务（默认端口 37890）
 npm run web:server
 ```
-启动完成后，在局域网或浏览器中访问 `http://<你的NAS或服务器IP>:37890` 即可开始使用。
 
-### 方式二：systemd 守护进程 (Linux)
+启动后在浏览器访问 `http://<服务器IP>:37890`。
 
-参考项目中的 `web/systemd/hydrogen-music-web.service.example`：
-1. 修改其中的 `WorkingDirectory`、`ExecStart` 及 `User` 为你的实际路径和用户；
+### ⚙️ systemd 守护进程（Linux）
+
+参考 `web/systemd/hydrogen-music-web.service.example`：
+
+1. 将文件中的 `WorkingDirectory`、`ExecStart` 和 `User` 替换为实际路径和用户；
 2. 复制到 `/etc/systemd/system/hydrogen-music-web.service`；
 3. 执行 `sudo systemctl daemon-reload && sudo systemctl enable --now hydrogen-music-web`。
 
-### 方式三：部署至 Vercel (纯前端体验)
+### ☁️ Vercel 部署
 
-你可以直接将前端一键托管至 Vercel，详细步骤请参阅 [VERCEL_DEPLOYMENT.md](./VERCEL_DEPLOYMENT.md)。
+纯前端托管配置说明见 [VERCEL_DEPLOYMENT.md](./VERCEL_DEPLOYMENT.md)。
 
 ---
 
-## 🛠️ 开发者指南
+## 🛠️ 本地开发
 
-如果你希望参与 Hydrogen Music 的功能开发、本地调试或打包构建，请参考以下操作指南：
-
-### 环境准备
-- Node.js >= 18.0.0
-- npm >= 9.0.0
-
-### 本地开发
+**环境要求**：Node.js >= 18.0.0，npm >= 9.0.0
 
 ```bash
-# 1. 安装项目所有依赖
 npm install
+```
 
-# 2. 启动 Vue 前端热更新服务 (http://localhost:5173)
+### 💻 桌面端
+
+```bash
+# 终端 1：启动 Vue 前端（http://localhost:5173）
 npm run dev
 
-# 3. 启动 Electron 桌面开发窗口 (在另一终端执行)
+# 终端 2：启动 Electron
 npm start
 ```
 
-### Web 模式本地联调
+### 🌐 Web 模式
 
 ```bash
-# 终端 A: 启动本地网关 (含 NCM API + UNM 代理)
+# 终端 1：启动本地 Express 网关（端口 37890）
 npm run web:server
 
-# 终端 B: 启动 Web 端热更新开发服务器 (http://localhost:5174)
+# 终端 2：启动 Web 开发服务器（http://localhost:5174）
 npm run web:dev
 ```
 
-### 打包构建
+### 📦 打包
 
 ```bash
-# 构建桌面安装包 (Windows / macOS)
+# 打包桌面端（产物位于 release/<version>/）
 npm run dist
 
-# 构建 Web 端静态分发资源 (生成于 web/dist/)
+# 构建 Web 端静态资源（产物位于 web/dist/）
 npm run web:build
 ```
 
 ---
 
-## 📐 技术架构
+## 📁 目录结构
 
-项目采用清晰的分层解耦架构，桌面端主进程与 Web 网关端共享核心业务逻辑：
-
+```text
+├── src/
+│   ├── api/             # 网易云及 Bilibili 接口封装
+│   ├── components/      # 通用 UI、播放器组件、歌词、视频弹窗
+│   ├── desktopLyric/    # 桌面悬浮歌词窗口
+│   ├── electron/        # Electron 主进程（IPC、托盘、快捷键、任务栏歌词、扫描、下载）
+│   ├── server/          # NCM API 注入路由与 UNM 多源调度
+│   ├── store/           # Pinia 状态管理（player / library / user / local / other）
+│   ├── taskbar-lyric/   # Windows 任务栏嵌入歌词子页面
+│   ├── utils/           # 请求封装、Howler 音频驱动、弹窗与权限工具
+│   └── views/           # 页面视图（首页、心动 FM、听歌识曲、一起听、云盘、设置等）
+├── web/
+│   ├── client/          # Web 端入口与 windowApi 兼容层
+│   ├── server/          # Express 网关（NCM API 代理、UNM、SSE、NAS 扫描）
+│   ├── systemd/         # Linux systemd 服务示例
+│   └── vite.config.mjs  # Web 构建配置
+├── public/              # 静态资源与听歌识曲 WASM 模块（afp.wasm）
+└── background.js        # Electron 主进程入口
 ```
-├── src/                      # 前端核心源码 (Vue 3 + Pinia + Vue Router)
-│   ├── api/                  # NCM 及多媒体 API 接口封装
-│   ├── components/           # UI 组件库 (歌词、播放组件、视频、弹窗等)
-│   ├── views/                # 页面级视图 (首页、心动FM、听歌识曲、媒体库等)
-│   ├── store/                # Pinia 状态管理 (player, library, user, local)
-│   ├── electron/             # Electron 主进程模块 (IPC, 托盘, 快捷键, 扫描, 下载)
-│   ├── server/               # 注入式自定义 API 路由 (UNM 多源音质调度)
-│   └── utils/                # 请求拦截、音频驱动 (Howler)、对话框等工具集
-├── web/                      # Web / NAS 私有云网关端
-│   ├── client/               # 浏览器环境 windowApi 兼容层
-│   ├── server/               # Express 网关服务器 (NCM API、UNM、SSE 推送、NAS 扫描)
-│   └── vite.config.mjs       # Web 独立打包配置
-├── public/                   # 静态资产与 WebAssembly 识别模块 (afp.wasm)
-└── background.js             # Electron 桌面入口
-```
 
 ---
 
-## 📜 开源许可与免责声明
+## 📜 许可与声明
 
-- 本项目基于 [MIT License](./LICENSE) 协议开源。
-- **免责声明**：本项目仅供个人学习、研究与交流技术使用，请勿用于商业及非法用途。音乐版权归各大音乐平台及对应唱片公司所有。
+- 基于 [MIT License](./LICENSE) 开源。
+- 本项目仅用于个人学习与技术交流，请勿用于商业或侵权用途；音乐及视听内容版权归网易云音乐、Bilibili 及各自版权方所有。
 
----
+## 💖 致谢
 
-## 💖 开源致敬与灵感来源
-
-Hydrogen Music 的诞生与演进离不开开源社区各位开发者的无私奉献，在此致以崇高的敬意：
-
-- **🏛️ 上游项目致敬 (Upstream Project)**：
-  - [Kaidesuyo/Hydrogen-Music](https://github.com/Kaidesuyo/Hydrogen-Music) —— 原项目作者与核心灵感来源
-- **🔌 API 与服务支持**：
-  - [NeteaseCloudMusicApiEnhanced/api-enhanced](https://github.com/neteasecloudmusicapienhanced/api-enhanced)
-  - [Binaryify/NeteaseCloudMusicApi](https://github.com/Binaryify/NeteaseCloudMusicApi)
-  - [SocialSisterYi/bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect)
-- **🔓 音源解锁生态**：
-  - [UnblockNeteaseMusic/server](https://github.com/UnblockNeteaseMusic/server)
-- **🎨 设计与产品灵感**：
-  - [qier222/YesPlayMusic](https://github.com/qier222/YesPlayMusic)
-  - [Apple Music](https://music.apple.com)
-  - [网易云音乐](https://music.163.com)
----
-
-<div align="center">
-  <sub>Made with ❤️ and pure curiosity for music & design.</sub>
-</div>
+- 上游项目：[Kaidesuyo/Hydrogen-Music](https://github.com/Kaidesuyo/Hydrogen-Music)
+- 接口与服务：[NeteaseCloudMusicApiEnhanced/api-enhanced](https://github.com/neteasecloudmusicapienhanced/api-enhanced)、[Binaryify/NeteaseCloudMusicApi](https://github.com/Binaryify/NeteaseCloudMusicApi)、[SocialSisterYi/bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect)
+- 音源解锁：[UnblockNeteaseMusic/server](https://github.com/UnblockNeteaseMusic/server)
+- 设计参考：[qier222/YesPlayMusic](https://github.com/qier222/YesPlayMusic)、Apple Music、网易云音乐
