@@ -616,40 +616,49 @@
   .comment-compose{
     margin-bottom: 12Px;
   }
+  /* 与项目其它输入一致：透明底 + 单条下划线，不使用大色块 */
   .comment-input{
     width: 100%;
     box-sizing: border-box;
     resize: none;
-    border: 1Px solid rgba(0, 0, 0, 0.08);
-    background: rgba(255, 255, 255, 0.6);
-    padding: 8Px 10Px;
+    border: none;
+    border-bottom: 1Px solid rgba(0, 0, 0, 0.18);
+    background: transparent;
+    padding: 6Px 2Px;
     font-family: inherit;
-    font-size: 12Px;
+    font-size: 12.5Px;
     line-height: 1.5;
     color: #0a0a0a;
     outline: none;
-    transition: 0.2s;
-    &::placeholder{ color: #9a9a9a; }
-    &:focus{ border-color: rgba(0, 0, 0, 0.28); background: rgba(255, 255, 255, 0.85); }
+    transition: border-color 0.2s;
+    &::placeholder{ color: #9a9a9a; letter-spacing: 0.04em; }
+    &:focus{ border-bottom-color: rgba(0, 0, 0, 0.62); }
   }
   .comment-compose-bar{
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-top: 6Px;
+    margin-top: 8Px;
   }
-  .comment-hint{ font-size: 10Px; color: #9a9a9a; }
+  .comment-hint{ font-size: 10Px; letter-spacing: 0.06em; color: #9a9a9a; }
   .comment-send{
-    border: none;
-    background: #0a0a0a;
-    color: #fff;
+    border: 1Px solid rgba(0, 0, 0, 0.72);
+    border-radius: 0;
+    background: transparent;
+    color: rgba(0, 0, 0, 0.82);
     font-family: SourceHanSansCN-Bold;
-    font-size: 11Px;
-    letter-spacing: 0.08em;
-    padding: 5Px 16Px;
+    font-size: 10.5Px;
+    letter-spacing: 0.12em;
+    padding: 4Px 16Px;
     cursor: pointer;
-    transition: 0.2s;
-    &:disabled{ background: rgba(0, 0, 0, 0.18); cursor: default; }
+    transition: 0.18s;
+    &:hover:not(:disabled){ background: rgba(0, 0, 0, 0.86); border-color: rgba(0, 0, 0, 0.86); color: #fff; }
+    &:disabled{
+      border-color: rgba(0, 0, 0, 0.16);
+      color: rgba(0, 0, 0, 0.28);
+      background: transparent;
+      cursor: default;
+    }
   }
   .comment-subtitle{
     margin: 14Px 0 8Px;
