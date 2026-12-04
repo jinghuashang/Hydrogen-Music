@@ -797,7 +797,8 @@ export async function completeMissingLyric(song, currentTargetId, force = false,
             // 防竞态：确认当前播放歌曲未被切走
             if (songId.value === currentTargetId || currentTargetId == null) {
                 lyricsObjArr.value = null // 重置触发 Lyric.vue 重新解析
-                lyric.value = foundLyric
+                // 补全结果同样可能是逐行 JSON 富文本，必须走同一套归一化
+                lyric.value = normalizeLyricPayload(foundLyric)
                 if (!lyricShow.value && !widgetState.value) {
                     lyricShow.value = true
                     playerChangeSong.value = false
@@ -813,7 +814,7 @@ export async function completeMissingLyric(song, currentTargetId, force = false,
  * 部分歌曲的 /lyric/new 返回的是逐行 JSON 富文本（{"t":0,"c":[{"tx":"作词: "}]}），
  * 前端 LRC 解析器读不了；这里统一转回标准 LRC 文本。
  */
-function normalizeLyricPayload(payload) {
+export function normalizeLyricPayload(payload) {
     if (!payload || typeof payload !== 'object') return payload
     // 注意歌词可能是「混合格式」：前几行是 JSON 富文本，后面是普通 LRC 行，
     // 所以逐行判断，能解析成 JSON 的才转换，其余原样保留

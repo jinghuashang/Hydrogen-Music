@@ -28,6 +28,7 @@ export const usePlayerStore = defineStore('playerStore', {
             lyricType: ['original'],
             lyricInterludeTime: null, //歌词间奏等待时间
             lyricShow: false, //歌词是否显示
+            songDetailShow: false, //播放页是否展示歌曲详情（替代右侧歌词）
             lyricEle: null,//歌词DOM
             isLyricDelay: true, //调整进度的时候禁止赋予delay属性
             localBase64Img: null, //如果是本地歌曲，获取封面

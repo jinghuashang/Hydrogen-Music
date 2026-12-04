@@ -2,6 +2,8 @@
 // 仅在 Windows 生效（其它平台的 workArea 语义不同）
 const { BrowserWindow, screen, nativeTheme, app } = require('electron')
 const path = require('path')
+const { watchFullscreenOtherApp } = require('./fullscreenWatcher')
+const { embedIntoTaskbar } = require('./taskbarEmbed')
 
 const OVERLAY_HTML = 'taskbar-lyric.html'
 const DEV_SERVER_URL = 'http://localhost:5173/taskbar-lyric.html'
@@ -9,6 +11,11 @@ const DEFAULT_TASKBAR_HEIGHT = 48
 
 let overlay = null
 let enabled = false
+// 前台有其它全屏窗口（游戏/全屏视频）时临时隐藏覆盖层
+let fullscreenOtherApp = false
+let stopFullscreenWatcher = null
+// 是否已成功挂进任务栏（SetParent 成功）；挂入后由任务栏负责显隐与层级
+let embeddedInTaskbar = false
 let lastPayload = null
 let displayWatched = false
 let raiseTimer = null
@@ -50,7 +57,16 @@ function startRaiseTimer() {
     if (raiseTimer) return
     raiseTimer = setInterval(() => {
         if (!enabled || !overlay || overlay.isDestroyed()) return
-        overlay.setAlwaysOnTop(true, 'screen-saver')
+        if (embeddedInTaskbar) return
+        overlay.setAlwaysOnTop(true, 'normal')
+        if (isTaskbarHidden()) {
+            if (overlay.isVisible()) overlay.hide()
+            return
+        }
+        positionOverlay()
+        if (!fullscreenOtherApp && !overlay.isVisible() && overlay.webContents.getURL()) {
+            overlay.showInactive()
+        }
     }, 500)
 }
 
@@ -58,6 +74,14 @@ function stopRaiseTimer() {
     if (!raiseTimer) return
     clearInterval(raiseTimer)
     raiseTimer = null
+}
+
+/** 任务栏是否处于自动隐藏（未展开）状态：workArea 与屏幕 bounds 相同 */
+function isTaskbarHidden() {
+    const { bounds, workArea } = screen.getPrimaryDisplay()
+    const reservedBottom = bounds.y + bounds.height - (workArea.y + workArea.height)
+    const reservedTop = workArea.y - bounds.y
+    return reservedBottom <= 0 && reservedTop <= 0
 }
 
 // 与主窗口一致：开发态走 vite dev server
@@ -87,7 +111,12 @@ function taskbarBounds() {
 }
 
 function positionOverlay() {
-    if (!overlay || overlay.isDestroyed()) return
+    if (!overlay || overlay.isDestroyed() || embeddedInTaskbar) return
+    // 任务栏自动隐藏时不占位：覆盖层跟着隐藏，避免"浮在任务栏位置"上
+    if (isTaskbarHidden()) {
+        if (overlay.isVisible()) overlay.hide()
+        return
+    }
     const area = taskbarBounds()
     // 偏移量允许为负：窗口可以略微伸出任务栏，用于微调视觉位置
     overlay.setBounds({
@@ -180,12 +209,12 @@ function createOverlay() {
     })
     // 鼠标穿透 + 压在任务栏之上
     overlay.setIgnoreMouseEvents(true)
-    overlay.setAlwaysOnTop(true, 'screen-saver')
+    overlay.setAlwaysOnTop(true, 'normal')
     overlay.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     overlay.once('ready-to-show', () => {
         if (!enabled || overlay.isDestroyed()) return
         positionOverlay()
-        overlay.showInactive()
+        if (!fullscreenOtherApp) overlay.showInactive()
     })
     overlay.webContents.on('did-finish-load', () => {
         if (!enabled) return
@@ -250,7 +279,15 @@ function setTaskbarStyle(nextStyle) {
         offsetX: clamp(next.offsetX, -6000, 6000, DEFAULT_STYLE.offsetX),
         offsetY: clamp(next.offsetY, -400, 400, DEFAULT_STYLE.offsetY),
     }
-    positionOverlay()
+    if (embeddedInTaskbar && overlay && !overlay.isDestroyed()) {
+        embedIntoTaskbar(overlay.getNativeWindowHandle(), {
+            offsetLeft: 0,
+            offsetTop: 0,
+            widthRatio: 0.6,
+        }).catch(() => {})
+    } else {
+        positionOverlay()
+    }
     if (enabled) pushToOverlay()
 }
 
@@ -260,13 +297,56 @@ function applyTaskbarLyric(nextEnabled) {
     if (!enabled) {
         stopRaiseTimer()
         destroyOverlay()
+        embeddedInTaskbar = false
+        if (stopFullscreenWatcher) { try { stopFullscreenWatcher() } catch (_) {} ; stopFullscreenWatcher = null }
+        fullscreenOtherApp = false
         return
     }
     watchDisplays()
     const win = createOverlay()
     positionOverlay()
     startRaiseTimer()
-    if (win && !win.isDestroyed() && !win.isVisible() && win.webContents.getURL()) win.showInactive()
+    if (!stopFullscreenWatcher) {
+        stopFullscreenWatcher = watchFullscreenOtherApp((full) => {
+            fullscreenOtherApp = full
+            const overlayWin = overlay
+            if (!overlayWin || overlayWin.isDestroyed()) return
+            // 已作为任务栏子窗口：显隐交给任务栏，避免截图工具等全屏覆盖后恢复不回来
+            if (embeddedInTaskbar) return
+            if (full) {
+                overlayWin.hide()
+            } else if (enabled && overlayWin.webContents.getURL()) {
+                overlayWin.showInactive()
+            }
+        })
+    }
+    if (!fullscreenOtherApp && win && !win.isDestroyed() && !win.isVisible() && win.webContents.getURL()) win.showInactive()
+
+    // 实验特性：把窗口挂进任务栏（TrafficMonitor 的做法），默认关闭以免影响稳定版本
+    if (process.env.HYDROGEN_TASKBAR_EMBED === '1' && win && !win.isDestroyed()) {
+        embedIntoTaskbar(win.getNativeWindowHandle(), {
+            // 挂进任务栏后横向靠 CSS 对齐（左/中/右）定位，覆盖层时代的像素偏移不再适用
+            offsetLeft: 0,
+            offsetTop: 0,
+            widthRatio: 0.6,
+        }).then((result) => {
+            embeddedInTaskbar = result.ok
+            if (result.ok) {
+                console.log('[taskbarLyric] 已挂入任务栏:', result.info)
+                stopRaiseTimer()
+                // SetParent 只改了原生 HWND，Chromium 的绘制表面仍是旧尺寸，
+                // 这里按 PS 返回的 "ok:WxH" 同步一次视图尺寸，避免内容被裁/错位
+                const match = /ok:(\d+)x(\d+)/.exec(result.info || '')
+                if (match && overlay && !overlay.isDestroyed()) {
+                    try { overlay.setSize(Number(match[1]), Number(match[2])) } catch (_) {}
+                }
+                // 嵌入前可能被全屏检测隐藏过，挂入后确保可见
+                if (overlay && !overlay.isDestroyed() && !overlay.isVisible()) overlay.showInactive()
+            } else {
+                console.warn('[taskbarLyric] 任务栏嵌入失败，继续使用覆盖层模式:', result.info)
+            }
+        }).catch(() => {})
+    }
 }
 
 /** 渲染进程推送当前歌词行（禁用时只记下来，开启后补发） */

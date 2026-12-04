@@ -2,6 +2,7 @@
   import { computed } from 'vue'
   import Player from '../components/Player.vue'
   import Lyric from '../components/Lyric.vue'
+  import SongDetail from '../components/SongDetail.vue'
   import MusicVideo from '../components/MusicVideo.vue';
   import PlayerVideo from '../components/PlayerVideo.vue';
   import { usePlayerStore } from '../store/playerStore';
@@ -37,7 +38,20 @@
         'cover-blur': playerStore.coverBlur && !isEmbedWebHomeLeft,
       }"
     ></Player>
-    <Lyric v-if="!isEmbedWebHomeLeft" class="lyric-container" :class="{'lyric-hide': playerStore.videoIsPlaying && !playerStore.playerShow}"></Lyric>
+    <div v-if="!isEmbedWebHomeLeft" class="panel-switch">
+      <Lyric
+        class="lyric-container panel-layer"
+        :class="{
+          'lyric-hide': playerStore.videoIsPlaying && !playerStore.playerShow,
+          'panel-layer-hidden': playerStore.songDetailShow || (playerStore.videoIsPlaying && !playerStore.playerShow)
+        }"
+      ></Lyric>
+      <SongDetail
+        class="song-detail-container panel-layer"
+        :class="{ 'panel-layer-hidden': !playerStore.songDetailShow || playerStore.videoIsPlaying }"
+        :active="playerStore.songDetailShow && !playerStore.videoIsPlaying"
+      />
+    </div>
     <Transition name="fade">
       <MusicVideo class="music-video" v-if="playerStore.addMusicVideo"></MusicVideo>
     </Transition>
@@ -130,6 +144,34 @@
     .cover-blur{
       background-color: rgba(255, 255, 255, 0.2);
       transform: translateZ(0);
+    }
+    .panel-switch{
+      position: relative;
+      z-index: 2;
+      margin-left: 50Px;
+      width: calc(100% - 42vh - 50Px);
+      height: 100%;
+      flex: 0 0 auto;
+    }
+    .panel-layer{
+      position: absolute;
+      inset: 0;
+      width: 100% !important;
+      height: 100% !important;
+      margin: 0 !important;
+      transition: opacity 0.28s ease;
+      will-change: opacity;
+    }
+    /* 只做透明度切换：不能加 transform/scale，否则歌词滚动依赖的 getBoundingClientRect 会被缩放，
+       隐藏期间累计偏移，返回后歌词会滚出可视区变成空白 */
+    .panel-layer-hidden{
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+      transition: opacity 0.28s ease, visibility 0s linear 0.28s;
+    }
+    .song-detail-container{
+      z-index: 2;
     }
     .lyric-container{
       margin-left: 50Px;

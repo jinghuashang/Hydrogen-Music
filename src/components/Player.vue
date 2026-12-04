@@ -41,6 +41,16 @@
     desktopLyricOn.value = !desktopLyricOn.value
   }
 
+  const hasOfficialMv = computed(() => {
+    const song = songList.value && songList.value[currentIndex.value]
+    return !!(song && song.mv)
+  })
+
+  const openOfficialMv = () => {
+    const song = songList.value && songList.value[currentIndex.value]
+    if (song && song.mv) router.push({ name: 'mv', params: { id: song.mv } })
+  }
+
   const toAlbum = () => {
     if(songList.value[currentIndex.value].type != 'local') {
         router.push('/mymusic/album/' + songList.value[currentIndex.value].al.id)
@@ -89,10 +99,40 @@
     lyricShow.value = true
   }
 
-  const onCoverClick = () => {
-    if (videoIsPlaying.value) backToVideo()
-    else if (props.webHomeLeftEmbed) showPlayer()
+  // ---------- 封面交互：悬停按压倾斜 + 点击切换「歌曲详情」 ----------
+  const MAX_TILT = 7 // 最大倾斜角，越大越"压"
+
+  // 鼠标在哪一角，哪一角就往里压（近角抬起、远角沉下）
+  const onCoverMove = (event) => {
+    if (videoIsPlaying.value) return
+    const el = event.currentTarget
+    const rect = el.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
+    const px = (event.clientX - rect.left) / rect.width - 0.5
+    const py = (event.clientY - rect.top) / rect.height - 0.5
+    el.style.setProperty('--tilt-x', (py * MAX_TILT * 2).toFixed(2) + 'deg')
+    el.style.setProperty('--tilt-y', (px * MAX_TILT * 2).toFixed(2) + 'deg')
+    el.style.setProperty('--tilt-scale', '0.985')
+    el.style.setProperty('--tilt-sx', (-px * 10).toFixed(1) + 'px')
+    el.style.setProperty('--tilt-sy', (8 - py * 10).toFixed(1) + 'px')
+    el.style.setProperty('--tilt-blur', '22px')
+    el.style.setProperty('--tilt-alpha', '0.22')
   }
+
+  const onCoverLeave = (event) => {
+    const el = event.currentTarget
+    ;['--tilt-x','--tilt-y','--tilt-scale','--tilt-sx','--tilt-sy','--tilt-blur','--tilt-alpha'].forEach(k => el.style.removeProperty(k))
+  }
+
+  const onCoverClick = () => {
+    if (videoIsPlaying.value) return backToVideo()
+    if (props.webHomeLeftEmbed) return showPlayer()
+    playerStore.songDetailShow = !playerStore.songDetailShow
+  }
+
+  // 收起播放页/切到迷你条时关闭详情，避免下次打开停在详情页
+  watch(playerShow, (open) => { if (!open) playerStore.songDetailShow = false })
+  watch(widgetState, (mini) => { if (mini) playerStore.songDetailShow = false })
 </script>
 
 <template>
@@ -101,8 +141,10 @@
         <div class="player-cover">
             <div
               class="cover"
-              :class="{'cover-change': playerChangeSong, 'back-Video': videoIsPlaying, 'cover--web-embed': webHomeLeftEmbed}"
+              :class="{'cover-change': playerChangeSong, 'back-Video': videoIsPlaying, 'cover--web-embed': webHomeLeftEmbed, 'cover--tiltable': !webHomeLeftEmbed && !videoIsPlaying}"
               @click="onCoverClick()"
+              @mousemove="onCoverMove"
+              @mouseleave="onCoverLeave"
             >
                 <img v-if="songList[currentIndex].type != 'local'" :src="songList[currentIndex].al.picUrl + '?param=600y600'" alt="">
                 <img v-else v-show="localBase64Img" :src="localBase64Img" alt="">
@@ -158,6 +200,7 @@
         </div>
 
         <div class="song-control">
+            <div v-if="hasOfficialMv && !isWebClient" class="official-mv-btn" @click="openOfficialMv()" title="官方 MV">MV</div>
             <svg t="1673355036226" v-if="musicVideo" @click="toAddMusicVideo()" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="16255" width="200" height="200"><path d="M220 600c17.673 0 32 14.327 32 32v91.999l92 0.001c17.673 0 32 14.327 32 32 0 17.673-14.327 32-32 32h-92v92c0 17.673-14.327 32-32 32-17.673 0-32-14.327-32-32v-92H96c-17.673 0-32-14.327-32-32 0-17.673 14.327-32 32-32h92v-92c0-17.673 14.327-32 32-32z m498.268-440c35.307 0 63.928 28.654 63.928 64v147.387l125.63-80.353c21.065-13.473 48.617 1.386 49.166 26.21L957 318v368c0 25.024-27.341 40.268-48.533 27.366l-0.64-0.4-125.63-80.354V800c0 35.346-28.622 64-63.929 64H448v-68.001h266.272V228H134.923V577H67V224c0-35.346 28.622-64 63.928-64h587.34z m174.803 216.417l-110.875 70.916v109.332l110.875 70.916V376.417zM290.713 286c17.673 0 32 14.327 32 32 0 17.673-14.327 32-32 32h-65.854c-17.674 0-32-14.327-32-32 0-17.673 14.326-32 32-32h65.854z" fill="#000000" p-id="16256"></path></svg>
             <svg t="1673182533775" v-show="lyricType.indexOf('roma') != -1 && lyricType.indexOf('noRoma') == -1" @click="lyricType.splice(lyricType.indexOf('roma'), 1)" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="47744" width="200" height="200"><path d="M927.1 270.6c-19.9 0-36.1-16.2-36.1-36.1V83.7c0-6.2-5.2-11.5-11.5-11.5H144.6c-6.2 0-11.5 5.2-11.5 11.5v150.8c0 20-16.2 36.1-36.1 36.1s-36.1-16.2-36.1-36.1V83.7C60.9 37.5 98.5 0 144.6 0h734.9c46.1 0 83.7 37.5 83.7 83.7v150.8c0.1 20-16.1 36.1-36.1 36.1zM879.6 1024h-735c-46.1 0-83.7-37.5-83.7-83.7V732.7c0-20 16.2-36.1 36.1-36.1s36.1 16.2 36.1 36.1v207.6c0 6.2 5.2 11.5 11.5 11.5h734.9c6.2 0 11.5-5.2 11.5-11.5V732.7c0-20 16.2-36.1 36.1-36.1s36.1 16.2 36.1 36.1v207.6c0.1 46.2-37.5 83.7-83.6 83.7zM302.7 662.9c-7.7 0-14.6-2.4-20.8-7.1-6.2-4.8-10.3-10.8-12.4-18.3L254 579.6c-0.6-2.4-2-3.6-4.4-3.6H147.5c-2.1 0-3.4 1.2-4 3.6l-15.9 57.9c-2.1 7.4-6.1 13.5-12.2 18.3-6 4.8-12.9 7.1-20.6 7.1H79c-6.5 0-11.6-2.7-15.5-8-2.4-3.3-3.5-6.8-3.5-10.7 0-2.1 0.3-4.2 0.9-6.2l91.5-287.8c2.4-7.4 6.6-13.4 12.8-18s13.3-6.9 21.2-6.9H213c7.7 0 14.7 2.3 21 6.9s10.7 10.6 13.1 18L339 638c0.6 2.1 0.9 4.2 0.9 6.2 0 3.9-1.3 7.4-4 10.7-3.8 5.4-8.8 8-15 8h-18.2zM159.9 520.3c-0.3 0.9-0.2 1.7 0.2 2.5 0.4 0.7 1.1 1.1 2 1.1h73c0.9 0 1.6-0.4 2.2-1.1 0.6-0.7 0.7-1.6 0.4-2.5l-9.3-33.4c-3.8-13.4-9.1-33.2-15.9-59.5s-11.2-43-13.3-50.1c0-0.6-0.3-0.9-0.9-0.9-0.6 0-1 0.3-1.3 0.9-8.5 36.2-18 72.8-28.3 109.6l-8.8 33.4zM411.9 662.9c-7.1 0-13.2-2.6-18.3-7.8-5.2-5.2-7.7-11.4-7.7-18.5V351.5c0-7.1 2.6-13.3 7.7-18.5 5.2-5.2 11.3-7.8 18.3-7.8h84.9c80.8 0 121.2 27.8 121.2 83.3 0 15.7-4.1 30.4-12.2 44.1-8.1 13.7-18.8 23.2-32.1 28.5-0.9 0-1.3 0.4-1.3 1.3s0.3 1.3 0.9 1.3c18.9 4.8 33.9 13.8 45.1 27.2 11.2 13.4 16.8 30.9 16.8 52.6 0 32.7-11.9 57.4-35.8 74.2-23.9 16.8-55.1 25.2-93.7 25.2h-93.8z m41.2-203.6c0 2.1 1 3.1 3.1 3.1H492c20.6 0 36-3.9 46-11.6s15-18.6 15-32.5c0-14.5-4.9-25.1-14.8-31.6s-25-9.8-45.3-9.8h-36.7c-2 0-3.1 1-3.1 3.1v79.3z m0 148.4c0 2.1 1 3.1 3.1 3.1h43.3c47.2 0 70.7-17.1 70.7-51.2 0-16.3-5.9-28.2-17.7-35.6-11.8-7.4-29.5-11.1-53.1-11.1h-43.3c-2 0-3.1 1.2-3.1 3.6v91.2h0.1zM830.7 669.1c-21.2 0-41-3.8-59.5-11.4-18.4-7.6-34.6-18.6-48.6-33s-25.1-32.7-33.2-54.8c-8.1-22.1-12.2-47-12.2-74.6 0-27 4.1-51.8 12.4-74.2 8.3-22.4 19.5-41.1 33.8-55.9 14.3-14.9 30.9-26.3 49.7-34.3 18.9-8 38.9-12 60.1-12 28.3 0 54.4 8.8 78.3 26.3 6.5 4.5 9.7 11 9.7 19.6 0 6.5-2.2 12.5-6.6 17.8l-1.8 2.2c-4.4 5.3-10.3 8.3-17.7 8.9h-2.7c-6.2 0-11.8-1.6-16.8-4.9-13-8-26.7-12-41.1-12-25.9 0-47.2 10.5-63.9 31.4s-25 49.2-25 84.9c0 36.5 7.9 65.3 23.7 86.2s37 31.4 63.9 31.4c17.7 0 34.2-5.3 49.5-16 5-3.6 10.7-5.3 17.2-5.3h1.8c7.1 0.3 12.8 3.1 17.2 8.5l1.8 1.8c4.7 5.4 7.1 11.6 7.1 18.7 0 8.3-2.9 14.9-8.8 19.6-24.7 20.8-54.1 31.1-88.3 31.1z" p-id="47745" fill="#000000"></path></svg>
             <svg t="1673182533775" v-show="lyricType.indexOf('roma') == -1 && lyricType.indexOf('noRoma') == -1" @click="lyricType.push('roma')" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="47744" width="200" height="200"><path d="M927.1 270.6c-19.9 0-36.1-16.2-36.1-36.1V83.7c0-6.2-5.2-11.5-11.5-11.5H144.6c-6.2 0-11.5 5.2-11.5 11.5v150.8c0 20-16.2 36.1-36.1 36.1s-36.1-16.2-36.1-36.1V83.7C60.9 37.5 98.5 0 144.6 0h734.9c46.1 0 83.7 37.5 83.7 83.7v150.8c0.1 20-16.1 36.1-36.1 36.1zM879.6 1024h-735c-46.1 0-83.7-37.5-83.7-83.7V732.7c0-20 16.2-36.1 36.1-36.1s36.1 16.2 36.1 36.1v207.6c0 6.2 5.2 11.5 11.5 11.5h734.9c6.2 0 11.5-5.2 11.5-11.5V732.7c0-20 16.2-36.1 36.1-36.1s36.1 16.2 36.1 36.1v207.6c0.1 46.2-37.5 83.7-83.6 83.7zM302.7 662.9c-7.7 0-14.6-2.4-20.8-7.1-6.2-4.8-10.3-10.8-12.4-18.3L254 579.6c-0.6-2.4-2-3.6-4.4-3.6H147.5c-2.1 0-3.4 1.2-4 3.6l-15.9 57.9c-2.1 7.4-6.1 13.5-12.2 18.3-6 4.8-12.9 7.1-20.6 7.1H79c-6.5 0-11.6-2.7-15.5-8-2.4-3.3-3.5-6.8-3.5-10.7 0-2.1 0.3-4.2 0.9-6.2l91.5-287.8c2.4-7.4 6.6-13.4 12.8-18s13.3-6.9 21.2-6.9H213c7.7 0 14.7 2.3 21 6.9s10.7 10.6 13.1 18L339 638c0.6 2.1 0.9 4.2 0.9 6.2 0 3.9-1.3 7.4-4 10.7-3.8 5.4-8.8 8-15 8h-18.2zM159.9 520.3c-0.3 0.9-0.2 1.7 0.2 2.5 0.4 0.7 1.1 1.1 2 1.1h73c0.9 0 1.6-0.4 2.2-1.1 0.6-0.7 0.7-1.6 0.4-2.5l-9.3-33.4c-3.8-13.4-9.1-33.2-15.9-59.5s-11.2-43-13.3-50.1c0-0.6-0.3-0.9-0.9-0.9-0.6 0-1 0.3-1.3 0.9-8.5 36.2-18 72.8-28.3 109.6l-8.8 33.4zM411.9 662.9c-7.1 0-13.2-2.6-18.3-7.8-5.2-5.2-7.7-11.4-7.7-18.5V351.5c0-7.1 2.6-13.3 7.7-18.5 5.2-5.2 11.3-7.8 18.3-7.8h84.9c80.8 0 121.2 27.8 121.2 83.3 0 15.7-4.1 30.4-12.2 44.1-8.1 13.7-18.8 23.2-32.1 28.5-0.9 0-1.3 0.4-1.3 1.3s0.3 1.3 0.9 1.3c18.9 4.8 33.9 13.8 45.1 27.2 11.2 13.4 16.8 30.9 16.8 52.6 0 32.7-11.9 57.4-35.8 74.2-23.9 16.8-55.1 25.2-93.7 25.2h-93.8z m41.2-203.6c0 2.1 1 3.1 3.1 3.1H492c20.6 0 36-3.9 46-11.6s15-18.6 15-32.5c0-14.5-4.9-25.1-14.8-31.6s-25-9.8-45.3-9.8h-36.7c-2 0-3.1 1-3.1 3.1v79.3z m0 148.4c0 2.1 1 3.1 3.1 3.1h43.3c47.2 0 70.7-17.1 70.7-51.2 0-16.3-5.9-28.2-17.7-35.6-11.8-7.4-29.5-11.1-53.1-11.1h-43.3c-2 0-3.1 1.2-3.1 3.6v91.2h0.1zM830.7 669.1c-21.2 0-41-3.8-59.5-11.4-18.4-7.6-34.6-18.6-48.6-33s-25.1-32.7-33.2-54.8c-8.1-22.1-12.2-47-12.2-74.6 0-27 4.1-51.8 12.4-74.2 8.3-22.4 19.5-41.1 33.8-55.9 14.3-14.9 30.9-26.3 49.7-34.3 18.9-8 38.9-12 60.1-12 28.3 0 54.4 8.8 78.3 26.3 6.5 4.5 9.7 11 9.7 19.6 0 6.5-2.2 12.5-6.6 17.8l-1.8 2.2c-4.4 5.3-10.3 8.3-17.7 8.9h-2.7c-6.2 0-11.8-1.6-16.8-4.9-13-8-26.7-12-41.1-12-25.9 0-47.2 10.5-63.9 31.4s-25 49.2-25 84.9c0 36.5 7.9 65.3 23.7 86.2s37 31.4 63.9 31.4c17.7 0 34.2-5.3 49.5-16 5-3.6 10.7-5.3 17.2-5.3h1.8c7.1 0.3 12.8 3.1 17.2 8.5l1.8 1.8c4.7 5.4 7.1 11.6 7.1 18.7 0 8.3-2.9 14.9-8.8 19.6-24.7 20.8-54.1 31.1-88.3 31.1z" p-id="47745" fill="#8a8a8a"></path></svg>
@@ -191,6 +234,23 @@
 
 <style scoped lang="scss">
   /* 与 .song-control svg 同规格：2.5vh 方块 + 3vh 上间距，纯字形无边框 */
+  .official-mv-btn {
+    margin-top: 3vh;
+    width: 2.5vh;
+    height: 2.5vh;
+    font: 1.35vh SourceHanSansCN-Bold;
+    font-weight: bold;
+    color: #000;
+    opacity: 0.65;
+    cursor: pointer;
+    user-select: none;
+    transition: 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    letter-spacing: 0.08em;
+    &:hover{ opacity: 1; }
+  }
   .desktop-lyric-btn {
     margin-top: 3vh;
     width: 2.5vh;
@@ -276,46 +336,17 @@
           padding: 1.5vh;
           width: 100%;
           opacity: 1;
-          transform: scale(1);
-          transition: 0.1s cubic-bezier(.3,.79,.55,.99);
-            &.cover--web-embed {
-            position: relative;
-            cursor: pointer;
-            .open-player {
-              width: 100%;
-              height: 100%;
-              overflow: hidden;
-              position: absolute;
-              top: 0;
-              left: 0;
-              box-sizing: border-box;
-              transition: 0.2s;
-              pointer-events: none;
-              .open-player-icon {
-                width: 40%;
-                height: 40%;
-                position: absolute;
-                top: 50%;
-                left: 118%;
-                transform: translate(-50%, -50%) rotate(-90deg);
-                transition: 0.2s cubic-bezier(0, 1.06, 0.77, 0.99);
-              }
-            }
-            &:hover .open-player {
-              background-color: rgba(0, 0, 0, 0.5);
-              pointer-events: auto;
-              .open-player-icon {
-                top: 50%;
-                left: 50%;
-              }
-            }
-          }
+          perspective: 1200px;
+          transform: perspective(1200px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) scale(var(--tilt-scale, 1));
+          transition: transform 0.16s cubic-bezier(.3,.79,.55,.99), opacity 0.1s linear;
+          transform-style: preserve-3d;
+          &.cover--tiltable { cursor: pointer; }
           img{
             width: 100%;
             max-height: 38vh;
             object-fit: cover;
             vertical-align: bottom;
-            box-shadow: 0 0 8Px 0 rgba(0, 0, 0, 0.05);
+            box-shadow: var(--tilt-sx, 0px) var(--tilt-sy, 8px) var(--tilt-blur, 16px) rgba(0, 0, 0, var(--tilt-alpha, 0.06));
             transform: scale(1.03);
             animation: cover-in 0.3s 0.65s cubic-bezier(0.4, 0, 0.12, 1) forwards;
             @keyframes cover-in {

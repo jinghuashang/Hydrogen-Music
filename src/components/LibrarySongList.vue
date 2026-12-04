@@ -62,6 +62,10 @@
     return rows.filter(({ song }) => tokens.every((t) => matchSong(song, t)))
   })
 
+  const openMv = (id) => {
+    if (id) router.push({ name: 'mv', params: { id } })
+  }
+
   const checkArtist = (artistId) => {
     router.push('/mymusic/artist/' + artistId)
     playerStore.forbidLastRouter = true
@@ -137,6 +141,9 @@
         <div class="item-other">
             <div class="item-author" v-if="item.song.ar">
               <span class="item-singer" @click="checkArtist(singer.id)" v-for="(singer, singerIndex) in item.song.ar" :key="singerIndex">{{singer.name}}{{singerIndex == item.song.ar.length -1 ? '' : '/'}}</span>
+            </div>
+            <div class="item-mv-col">
+              <span class="item-mv" v-if="item.song.mv" @click.stop="openMv(item.song.mv)" title="播放 MV">MV</span>
             </div>
             <span class="item-time">{{songTime(item.song.dt || item.song.duration)}}</span>
         </div>
@@ -275,6 +282,39 @@
               word-break: break-all;
             }
           }
+          .item-mv-col{
+            flex: 0 0 36Px;
+            padding-left: 6Px;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            .item-mv{
+              position: relative;
+              font: 10Px SourceHanSansCN-Bold;
+              font-weight: bold;
+              letter-spacing: 0.08em;
+              color: rgba(0, 0, 0, 0.42);
+              cursor: pointer;
+              transition: color 0.18s, opacity 0.18s;
+              &::after{
+                content: '';
+                position: absolute;
+                left: 0;
+                right: 0.08em;
+                bottom: -2Px;
+                height: 1Px;
+                background: currentColor;
+                transform: scaleX(0);
+                transform-origin: left center;
+                transition: transform 0.18s ease;
+              }
+              &:hover{
+                color: #0a0a0a;
+                &::after{ transform: scaleX(1); }
+              }
+            }
+          }
           .item-other{
             margin-left: 14Px;
             width: 45%;
@@ -287,7 +327,9 @@
               color: black;
             }
             .item-author{
-              width: 70%;
+              flex: 1 1 auto;
+              width: auto;
+              min-width: 0;
               text-align: left;
               overflow: hidden;
               display: -webkit-box;

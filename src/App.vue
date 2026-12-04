@@ -190,7 +190,7 @@
     <div
       class="musicWidget"
       v-if="playerStore.songList && playerStore.songList[playerStore.currentIndex]"
-      v-show="playerStore.widgetState && !webHomeSplit && route.name !== 'heartbeat' && route.name !== 'listentogether'"
+      v-show="playerStore.widgetState && !webHomeSplit && route.name !== 'heartbeat' && route.name !== 'listentogether' && route.name !== 'mv'"
     >
       <MusicWidget></MusicWidget>
     </div>

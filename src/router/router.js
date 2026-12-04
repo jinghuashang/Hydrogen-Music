@@ -16,6 +16,7 @@ import Heartbeat from '../views/Heartbeat.vue'
 import ListenTogether from '../views/ListenTogether.vue'
 import TopList from '../views/TopList.vue'
 import DesktopLyric from '../desktopLyric/DesktopLyric.vue'
+import MvPage from '../views/MvPage.vue'
 
 import { useUserStore } from '../store/userStore'
 import { useLibraryStore } from '../store/libraryStore'
@@ -202,6 +203,11 @@ const routes = [
             if(!userStore.toplistPage) next({name: 'mymusic'})
             else next()
         }
+    },
+    {
+        path: '/mv/:id',
+        name: 'mv',
+        component: MvPage,
     },
     {
         path: '/desktop-lyric',

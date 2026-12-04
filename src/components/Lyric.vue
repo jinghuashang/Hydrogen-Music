@@ -1,6 +1,6 @@
 <script setup>
   import { ref, watch, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
-  import { changeProgress, musicVideoCheck, songTime } from '../utils/player'
+  import { changeProgress, musicVideoCheck, songTime, normalizeLyricPayload } from '../utils/player'
   import { usePlayerStore } from '../store/playerStore'
   import { storeToRefs } from 'pinia'
 
@@ -118,6 +118,8 @@
 
   const getLyric = computed(() => {
     if((!widgetState.value && lyric.value) || (lyric.value && !lyricsObjArr.value)) {
+      // 兜底：任何来源的歌词都先归一化，避免逐行 JSON 富文本被当成普通歌词显示
+      lyric.value = normalizeLyricPayload(lyric.value)
       if(lyric.value.lrc.lyric.indexOf('[') != -1) {
         lyricsObjArr.value = lyricHandle(lyric.value.lrc.lyric.split(regNewLine), (lyric.value.tlyric && lyric.value.tlyric.lyric) ? lyric.value.tlyric.lyric.split(regNewLine) : null, (lyric.value.romalrc && lyric.value.romalrc.lyric) ? lyric.value.romalrc.lyric.split(regNewLine) : null)
         setDefaultStyle()
@@ -251,6 +253,18 @@
       }, 500);
     }
   }
+
+  // 从「歌曲详情」返回时强制重新对齐当前行，避免隐藏期间滚动状态异常导致歌词空白
+  watch(() => playerStore.songDetailShow, (show) => {
+    if (show) {
+      cancelScrollAnimation()
+      return
+    }
+    nextTick(() => {
+      isManualScroll.value = false
+      syncLyricScroll({ force: true })
+    })
+  })
 
   const setDefaultStyle = async () => {
     lyric.value = null
