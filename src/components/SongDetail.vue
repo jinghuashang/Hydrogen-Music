@@ -3,13 +3,14 @@
   import { useRouter } from 'vue-router'
   import { storeToRefs } from 'pinia'
   import { usePlayerStore } from '../store/playerStore'
-  import { songTime2, addToList, addSong } from '../utils/player'
+  import { songTime2, addToList, addSong, normalizeLyricPayload } from '../utils/player'
   import { getSongsDetail, getLyric } from '../api/song'
   import { getAlbumDetail } from '../api/album'
   import { getArtistTopSong, getArtistDetail } from '../api/artist'
   import { getMusicComments, likeComment, postComment } from '../api/comment'
   import { useUserStore } from '../store/userStore'
   import { noticeOpen } from '../utils/dialog'
+  import { formatCommentText } from '../utils/commentText'
 
   const props = defineProps({
     active: { type: Boolean, default: true },
@@ -82,7 +83,7 @@
     const out = []
     for (const raw of text.split('\n')) {
       const line = raw.replace(/\[\d{1,2}:\d{1,2}(?:[.:]\d{1,3})?\]/g, '').trim()
-      if (!line || line.length > 60) continue
+      if (!line || line.startsWith('{') || line.length > 60) continue
       if (!/^[^:：]{1,12}[:：]\s*\S/.test(line)) continue
       if (out.includes(line)) continue
       out.push(line)
@@ -195,7 +196,7 @@
     }
 
     try {
-      const lyricRes = await getLyric(base.id)
+      const lyricRes = normalizeLyricPayload(await getLyric(base.id))
       credits.value = parseCredits(lyricRes && lyricRes.lrc && lyricRes.lrc.lyric)
     } catch (_) {}
 
@@ -360,10 +361,10 @@
                 </div>
                 <div class="comment-body">
                   <div class="comment-nickname">{{ (item.user && item.user.nickname) || '匿名用户' }}</div>
-                  <div class="comment-text">{{ item.content }}</div>
+                  <div class="comment-text">{{ formatCommentText(item.content) }}</div>
                   <div class="comment-quote" v-if="item.beReplied && item.beReplied.length">
                     <span class="comment-quote-name">@{{ item.beReplied[0].user && item.beReplied[0].user.nickname }}</span>
-                    {{ item.beReplied[0].content }}
+                    {{ formatCommentText(item.beReplied[0].content) }}
                   </div>
                   <div class="comment-foot">
                     <span class="comment-time">{{ formatCommentTime(item.time) }}</span>
@@ -385,10 +386,10 @@
                 </div>
                 <div class="comment-body">
                   <div class="comment-nickname">{{ (item.user && item.user.nickname) || '匿名用户' }}</div>
-                  <div class="comment-text">{{ item.content }}</div>
+                  <div class="comment-text">{{ formatCommentText(item.content) }}</div>
                   <div class="comment-quote" v-if="item.beReplied && item.beReplied.length">
                     <span class="comment-quote-name">@{{ item.beReplied[0].user && item.beReplied[0].user.nickname }}</span>
-                    {{ item.beReplied[0].content }}
+                    {{ formatCommentText(item.beReplied[0].content) }}
                   </div>
                   <div class="comment-foot">
                     <span class="comment-time">{{ formatCommentTime(item.time) }}</span>
@@ -736,17 +737,21 @@
     &.liked{ color: #e04b4b; }
   }
   .comment-loadmore{
-    margin-top: 10Px;
+    margin-top: 12Px;
     text-align: center;
     button{
-      border: 1Px solid rgba(0, 0, 0, 0.1);
-      background: rgba(255, 255, 255, 0.55);
-      font-size: 11Px;
-      color: rgba(0, 0, 0, 0.55);
-      padding: 6Px 18Px;
+      border: 1Px solid rgba(0, 0, 0, 0.55);
+      border-radius: 0;
+      background: transparent;
+      font-family: SourceHanSansCN-Bold;
+      font-size: 10.5Px;
+      letter-spacing: 0.1em;
+      color: rgba(0, 0, 0, 0.72);
+      padding: 5Px 16Px;
       cursor: pointer;
-      transition: 0.2s;
-      &:hover{ background: rgba(255, 255, 255, 0.85); color: rgba(0, 0, 0, 0.8); }
+      transition: 0.18s;
+      &:hover:not(:disabled){ background: rgba(0, 0, 0, 0.86); border-color: rgba(0, 0, 0, 0.86); color: #fff; }
+      &:disabled{ border-color: rgba(0, 0, 0, 0.16); color: rgba(0, 0, 0, 0.28); cursor: default; }
     }
   }
 </style>

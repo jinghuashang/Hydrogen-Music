@@ -135,16 +135,28 @@ function httpsGetText(urlStr, maxRedirects = 5) {
 
 // 依次尝试官方源获取最新 release
 // 安全：安全元数据（下载地址/摘要）只信任 GitHub 官方 API，镜像仅用于加速资产下载
-async function fetchLatestRelease() {
-    const apiUrl = 'https://api.github.com/repos/jinghuashang/Hydrogen-Music/releases/latest'
-    const candidates = [apiUrl]
+// 版本规则：正式版 X.Y.Z；预览版 X.Y.Z-preview.N（GitHub 标记 prerelease）。
+// 正式版只接收正式版；预览版可以接收更高版本（含正式版收尾）。
+async function fetchLatestRelease({ allowPrerelease = false } = {}) {
+    const repo = 'https://api.github.com/repos/jinghuashang/Hydrogen-Music'
+    const candidates = [`${repo}/releases?per_page=30`, `${repo}/releases/latest`]
 
     for (const url of candidates) {
         try {
             const { status, body } = await httpsGetText(url)
             if (status !== 200) continue
-            const release = JSON.parse(body)
-            if (release && release.tag_name) return { release, mirror: null }
+            const data = JSON.parse(body)
+            const releases = Array.isArray(data) ? data : [data]
+            let best = null
+            for (const release of releases) {
+                if (!release || !release.tag_name || release.draft) continue
+                if (!allowPrerelease && release.prerelease) continue
+                if (!best) { best = release; continue }
+                const candidate = release.tag_name.replace(/^v/, '')
+                const currentBest = best.tag_name.replace(/^v/, '')
+                if (isNewerVersion(candidate, currentBest)) best = release
+            }
+            if (best) return { release: best, mirror: null }
         } catch (_) {}
     }
     console.warn('[update] 无法获取最新 release（api.github.com 不可达）')
@@ -343,7 +355,7 @@ const createWindow = () => {
     })
     ipcMain.handle('manual-check-update', async () => {
         const currentVersion = require('./package.json').version
-        const fetched = await fetchLatestRelease()
+        const fetched = await fetchLatestRelease({ allowPrerelease: hasPreviewSuffix(currentVersion) })
         if (!fetched) {
             return { hasUpdate: false, error: '网络连接失败，请手动查看更新' }
         }
@@ -427,7 +439,7 @@ async function checkForGithubUpdate(win) {
         return
     }
 
-    const fetched = await fetchLatestRelease()
+    const fetched = await fetchLatestRelease({ allowPrerelease: hasPreviewSuffix(currentVersion) })
     if (!fetched) return
     try {
         const { release } = fetched
@@ -678,31 +690,33 @@ function autoDownloadAndInstall(win, url, expectedDigest = '') {
 
 }
 
+function hasPreviewSuffix(version) {
+    return /-preview\.\d+$/.test(String(version || ''))
+}
+
+function parseSemver(version) {
+    const m = String(version || '').match(/^(\d+)\.(\d+)\.(\d+)(?:-preview\.(\d+))?$/)
+    if (!m) return null
+    return {
+        major: Number(m[1]),
+        minor: Number(m[2]),
+        patch: Number(m[3]),
+        preview: m[4] === undefined ? null : Number(m[4]),
+    }
+}
+
 function isNewerVersion(latest, current) {
-    // 本项目版本约定：主线 0.2.2 → 小版本 0.2.2a → 0.2.2b …（字母后缀是增量修复，比无后缀新）
-    // 同时兼容 0.2.2-b / 0.2.2-beta 这类连字符写法
-    function parsePart(s) {
-        // 兼容 0.2.2b（字母增量）与 0.2.2-b / 0.2.2-beta（连字符预发布）
-        const m = String(s).match(/^(\d+)([-._]?)(.*)$/)
-        if (!m) return [0, '', '']
-        return [parseInt(m[1], 10), m[3] || '', m[2] || '']
+    const a = parseSemver(latest)
+    const b = parseSemver(current)
+    if (!a || !b) return String(latest).localeCompare(String(current)) > 0
+    for (const key of ['major', 'minor', 'patch']) {
+        if (a[key] !== b[key]) return a[key] > b[key]
     }
-    const l = latest.split('.').map(parsePart)
-    const c = current.split('.').map(parsePart)
-    for (let i = 0; i < Math.max(l.length, c.length); i++) {
-        const [aNum, aSuffix, aSep] = l[i] || [0, '', '']
-        const [bNum, bSuffix, bSep] = c[i] || [0, '', '']
-        if (aNum !== bNum) return aNum > bNum
-        // 连字符后缀 = 预发布，低于同号正式版；字母后缀 = 增量，高于无后缀
-        const aPre = aSep === '-'
-        const bPre = bSep === '-'
-        if (aPre !== bPre) return bPre
-        if ((aSuffix || '') !== (bSuffix || '')) {
-            // 字典序即符合约定：'' < 'a' < 'b' < …（0.2.2b > 0.2.2、0.2.2c > 0.2.2b）
-            return (aSuffix || '') > (bSuffix || '')
-        }
-    }
-    return false
+    // 同号版本：正式版 > 预览版；预览版之间按编号
+    if (a.preview === null && b.preview === null) return false
+    if (a.preview === null) return true
+    if (b.preview === null) return false
+    return a.preview > b.preview
 }
 
 process.env['ELECTRON_DISABLE_SECURITY_WARNINGS'] = 'true';

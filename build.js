@@ -2,7 +2,9 @@ const { execSync } = require('child_process')
 const fs = require('fs')
 const path = require('path')
 const version = require('./package.json').version
-const tag = `v${version}`
+const { tagName, releaseTitle, isPreviewVersion } = require('./scripts/version-info.cjs')
+const tag = tagName(version)
+const title = releaseTitle(version)
 
 console.log(`Building version: ${tag}`)
 
@@ -31,7 +33,8 @@ if (skipPublish) {
     execSync(`gh release upload ${tag} ${quotedFiles} --clobber`, { stdio: 'inherit' })
   } catch {
     console.log(`Creating release ${tag}...`)
-    execSync(`gh release create ${tag} ${quotedFiles} --title "Hydrogen Music ${tag}" --notes ""`, { stdio: 'inherit' })
+    const preFlag = isPreviewVersion(version) ? ' --prerelease' : ''
+    execSync(`gh release create ${tag} ${quotedFiles} --title "${title}"${preFlag} --notes ""`, { stdio: 'inherit' })
   }
 }
 

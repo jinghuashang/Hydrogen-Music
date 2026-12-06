@@ -169,6 +169,11 @@ module.exports = IpcMainEvent = (win, app) => {
             if (!Object.prototype.hasOwnProperty.call(settings.local, 'downloadCover')) settings.local.downloadCover = false
             if (!Object.prototype.hasOwnProperty.call(settings.local, 'downloadInfo')) settings.local.downloadInfo = false
             if (!Object.prototype.hasOwnProperty.call(settings.local, 'downloadLyric')) settings.local.downloadLyric = false
+            if (!settings.music) settings.music = {}
+            if (!Object.prototype.hasOwnProperty.call(settings.music, 'transitionMode')) settings.music.transitionMode = 'smart'
+            if (!Object.prototype.hasOwnProperty.call(settings.music, 'transitionDuration')) settings.music.transitionDuration = 4
+            if (!Object.prototype.hasOwnProperty.call(settings.music, 'fadeInDuration')) settings.music.fadeInDuration = 0.4
+            if (!Object.prototype.hasOwnProperty.call(settings.music, 'fadeOutDuration')) settings.music.fadeOutDuration = 0.2
             if (!Object.prototype.hasOwnProperty.call(settings.other, 'autoUpdate')) settings.other.autoUpdate = true
             if (!Object.prototype.hasOwnProperty.call(settings.other, 'autoMirror')) settings.other.autoMirror = true
             if (!Object.prototype.hasOwnProperty.call(settings.other, 'githubMirror')) settings.other.githubMirror = ''
@@ -197,6 +202,10 @@ module.exports = IpcMainEvent = (win, app) => {
         else {
             let initSettings = {
                 music: {
+                    transitionMode: 'smart',
+                    transitionDuration: 4,
+                    fadeInDuration: 0.4,
+                    fadeOutDuration: 0.2,
                     level: 'standard',
                     searchResultLimit: 10,
                     lyricSize: '20',

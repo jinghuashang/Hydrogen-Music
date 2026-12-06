@@ -86,9 +86,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
-          TITLE="Hydrogen Music ${TAG}"
+          VERSION=$(node -p "require('./package.json').version")
+          TITLE=$(node -e "console.log(require('./scripts/version-info.cjs').releaseTitle(require('./package.json').version))")
+          PREFLAG=""
+          if node -e "process.exit(require('./scripts/version-info.cjs').isPreviewVersion(require('./package.json').version) ? 0 : 1)"; then
+            PREFLAG="--prerelease"
+          fi
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "$TITLE" --notes "" || true
+            gh release create "$TAG" --title "$TITLE" $PREFLAG --notes "" || true
           fi
           gh release edit "$TAG" --title "$TITLE" || true
           # 注意：Windows runner 上 PATH 里的 find.exe 是「文本查找」工具，

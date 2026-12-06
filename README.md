@@ -127,7 +127,7 @@ Hydrogen Music 包含 **Electron 桌面端**、**Flutter Android 端** 与 **Web
 Android 客户端基于 **Flutter**，使用纯 Dart 直连网易云接口，无需内置 Node 运行时或外部网关。
 
 - **开源状态**：Android 端代码**暂不开源**，仅通过 Releases 发布安装包。
-- **下载**：前往 [GitHub Releases](https://github.com/jinghuashang/Hydrogen-Music/releases) 下载 Flutter 版 `.apk`（当前预览：`v0.2.6c` / versionCode `10042`）
+- **下载**：前往 [GitHub Releases](https://github.com/jinghuashang/Hydrogen-Music/releases) 下载 Flutter 版 `.apk`（当前版本：`v0.2.8`）
 - **详情与截图**：见 [README-Android.md](./README-Android.md)
 - **功能范围**：首页、搜索、歌单/专辑/艺人主页、每日推荐、私人 FM、排行榜、云盘浏览与播放、一起听（基础房间）、完整歌词、后台媒体控制、消息中心与私信回复、网易云 MV、关注的艺人及用户主页；暂不支持本地音乐、下载管理与听歌识曲。
 

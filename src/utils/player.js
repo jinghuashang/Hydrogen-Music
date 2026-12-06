@@ -31,6 +31,74 @@ let currentTiming = null
 let videoCheckInterval = null
 let playFailCount = 0 //连续播放失败计数，用于停止不可用列表的自动跳歌死循环
 
+// ---------- 智能过渡（切歌淡入淡出 / 无缝衔接） ----------
+// 三者互斥：一个时间点只会启用其中一种切歌过渡方式
+let transitionMode = 'smart' // 'off' | 'smart' | 'fade' | 'gapless'
+let transitionDurationSec = 4
+let fadeInMs = 400
+let fadeOutMs = 200
+let lastPlayedUrl = ''
+
+// 无缝切歌：提前解析下一首的音源信息（只缓存数据，不创建播放器）
+const prefetchedSongInfo = new Map()
+let lastPrefetchKey = ''
+let lastPrefetchAt = 0
+
+/** 读取设置里的过渡配置；不传参数时异步从主进程读取 */
+export function refreshTransitionSettings(settings) {
+    const apply = (music) => {
+        if (!music) return
+        transitionMode = ['off', 'smart', 'fade', 'gapless'].includes(music.transitionMode)
+            ? music.transitionMode
+            : (music.smartTransition !== false ? 'smart' : (music.gaplessEnabled ? 'gapless' : (music.fadeEnabled ? 'fade' : 'off')))
+        const d = Number(music.transitionDuration)
+        transitionDurationSec = Number.isFinite(d) ? Math.min(12, Math.max(1, d)) : 4
+        const fi = Number(music.fadeInDuration)
+        fadeInMs = Number.isFinite(fi) ? Math.min(3000, Math.max(0, fi * 1000)) : 400
+        const fo = Number(music.fadeOutDuration)
+        fadeOutMs = Number.isFinite(fo) ? Math.min(3000, Math.max(0, fo * 1000)) : 200
+    }
+    if (settings) {
+        apply(settings.music || settings)
+        return
+    }
+    try {
+        const ret = windowApi?.getSettings?.()
+        if (ret && typeof ret.then === 'function') {
+            ret.then((s) => apply(s && s.music)).catch(() => {})
+        }
+    } catch (_) {}
+}
+refreshTransitionSettings()
+
+/**
+ * 自研音量渐变：Howler 的 html5 fade 在部分环境下会瞬间跳到目标值，
+ * 这里用定时器直接推进 volume，确保淡入淡出/交叉过渡真的平滑。
+ */
+function fadeHowl(howl, from, to, durationMs, onDone) {
+    if (!howl) { if (onDone) onDone(); return null }
+    if (!durationMs || durationMs <= 0) {
+        try { howl.volume(to) } catch (_) {}
+        if (onDone) onDone()
+        return null
+    }
+    try { howl.volume(from) } catch (_) {}
+    const start = performance.now()
+    let rafId = null
+    const step = () => {
+        const progress = Math.min(1, (performance.now() - start) / durationMs)
+        try { howl.volume(from + (to - from) * progress) } catch (_) {}
+        if (progress >= 1) {
+            rafId = null
+            if (onDone) onDone()
+            return
+        }
+        rafId = requestAnimationFrame(step)
+    }
+    rafId = requestAnimationFrame(step)
+    return () => { if (rafId) cancelAnimationFrame(rafId); rafId = null }
+}
+
 let desktopLyricProgressTimer = null
 // 任务栏歌词每帧算好的逐字数据（含 words），桌面歌词复用同一份，避免二次解析
 let latestTaskbarState = null
@@ -450,9 +518,31 @@ export function loadLastSong() {
 }
 
 export function play(url, autoplay) {
-    if(currentMusic.value) {
-        currentMusic.value.unload()
+    const previous = currentMusic.value
+    let crossfadeMs = 0
+    if (previous) {
+        let oldDuration = 0
+        let oldPosition = 0
+        try { oldDuration = previous.duration() || 0 } catch (_) {}
+        try { oldPosition = previous.seek() || 0 } catch (_) {}
+        const isNewSource = url !== lastPlayedUrl
+        // 歌曲自然播放到结尾时不再叠加过渡，避免下一首从 0 音量慢慢爬升
+        const nearEnd = oldDuration > 0 && oldPosition >= oldDuration - 1.5
+        const canCrossfade = transitionMode === 'smart' && transitionDurationSec > 0 && isNewSource
+            && playing.value && oldDuration > 0 && !nearEnd
+        if (canCrossfade) {
+            crossfadeMs = transitionDurationSec * 1000
+            let prevVolume = volume.value
+            try { prevVolume = previous.volume() || volume.value } catch (_) {}
+            fadeHowl(previous, prevVolume, 0, crossfadeMs, () => {
+                try { previous.stop(); previous.unload() } catch (_) {}
+            })
+        } else {
+            previous.unload()
+        }
     }
+    lastPlayedUrl = url
+    const fadeInTarget = crossfadeMs || (transitionMode === 'fade' ? fadeInMs : 0)
     currentMusic.value = new Howl({
         src: url,
         autoplay: autoplay,
@@ -460,7 +550,7 @@ export function play(url, autoplay) {
         preload: true,
         format: ['mp3', 'flac'],
         loop: (playMode.value == 2),
-        volume: volume.value,
+        volume: fadeInTarget > 0 ? 0 : volume.value,
         xhr: {
             method: 'GET',
             withCredentials: true,
@@ -484,6 +574,15 @@ export function play(url, autoplay) {
             skipUnplayable('歌曲播放失败')
         }
     })
+    let fadeInStarted = false
+    const startFadeIn = () => {
+        if (fadeInStarted) return
+        if (!currentMusic.value) return
+        fadeInStarted = true
+        if (fadeInTarget > 0) fadeHowl(currentMusic.value, 0, volume.value, fadeInTarget)
+        else currentMusic.value.volume(volume.value)
+    }
+
     currentMusic.value.once('load', () => {
         const actual = currentMusic.value.duration()
         // 时长校验：解灰/第三方源可能匹配到别的录音，时长明显不符时判为错源并跳过
@@ -504,7 +603,7 @@ export function play(url, autoplay) {
     currentMusic.value.on('play', () => {
         playFailCount = 0
         markScrobblePlay()
-        currentMusic.value.fade(0,volume.value,200)
+        startFadeIn()
         startProgress()
         playing.value = true
         windowApi.playOrPauseMusicCheck(playing.value)
@@ -514,8 +613,13 @@ export function play(url, autoplay) {
         markScrobblePause()
         playing.value = false
         windowApi.playOrPauseMusicCheck(playing.value)
-        currentMusic.value.fade(volume.value,0,200)
     })
+    // 兜底：极少数情况下 play 事件早于监听器注册，播放确认后补一次淡入
+    if (autoplay) {
+        setTimeout(() => {
+            if (currentMusic.value && !fadeInStarted && currentMusic.value.playing()) startFadeIn()
+        }, 200)
+    }
     currentMusic.value.on('stop', () => {
         clearInterval(musicProgress)
         markScrobblePause()
@@ -532,6 +636,11 @@ export function startProgress() {
     musicProgress = setInterval(() => {
         if(currentMusic.value && currentMusic.value.seek() < time.value)
             progress.value = currentMusic.value.seek()
+        // 无缝切歌：临近结尾 20 秒时预取下一首音源信息
+        if (transitionMode === 'gapless' && currentMusic.value) {
+            const remain = (time.value || 0) - (currentMusic.value.seek() || 0)
+            if (remain > 0 && remain < 20) prefetchNextSong()
+        }
     }, 1000);
 }
 
@@ -658,18 +767,14 @@ export function addSong(id, index, autoplay, isLocal) {
     if(cur.type == 'local') isLocal = true
     else isLocal = false
 
-    if(currentMusic.value && volume.value != 0) {
-        currentMusic.value.fade(volume.value,0,200)
-        currentMusic.value.once('fade', () => {
-            getSongUrl(id, index, autoplay, isLocal)
-            return
-        })
-        if(currentMusic.value.state() == 'loading' || currentMusic.value.state() == 'unloaded') {
-            currentMusic.value.unload()
-            getSongUrl(id, index, autoplay, isLocal)
-        }
+    const fetchSongUrl = () => getSongUrl(id, index, autoplay, isLocal)
+    if (transitionMode === 'fade' && currentMusic.value && volume.value != 0) {
+        fadeHowl(currentMusic.value, volume.value, 0, fadeOutMs, fetchSongUrl)
     } else {
-        getSongUrl(id, index, autoplay, isLocal)
+        if (currentMusic.value && (currentMusic.value.state() == 'loading' || currentMusic.value.state() == 'unloaded')) {
+            currentMusic.value.unload()
+        }
+        fetchSongUrl()
     }
 }
 
@@ -977,6 +1082,57 @@ async function playBySongInfo(songInfo, id, autoplay, unblockOn) {
     }
 }
 
+/** 计算下一首（与 playNext 的列表/随机规则保持一致），仅用于预取 */
+function getNextTrackForPrefetch() {
+    const list = songList.value || []
+    if (!list.length || playMode.value == 2) return null
+    if (playMode.value == 3) {
+        const sl = shuffledList.value || []
+        const nextIndex = (shuffleIndex.value == null ? -1 : shuffleIndex.value) + 1
+        const song = sl[nextIndex]
+        return song && song.type != 'local' ? song : null
+    }
+    let nextIndex = currentIndex.value + 1
+    if (nextIndex >= list.length) {
+        if (playMode.value == 0) return null
+        nextIndex = 0
+    }
+    const song = list[nextIndex]
+    return song && song.type != 'local' ? song : null
+}
+
+function prefetchNextSong() {
+    if (transitionMode !== 'gapless') return
+    const next = getNextTrackForPrefetch()
+    if (!next) return
+    const key = next.id + ':' + quality.value
+    if (lastPrefetchKey === key && Date.now() - lastPrefetchAt < 30000) return
+    const cached = prefetchedSongInfo.get(key)
+    if (cached && Date.now() - cached.ts < 10 * 60 * 1000) return
+    lastPrefetchKey = key
+    lastPrefetchAt = Date.now()
+    getMusicUrl(next.id, quality.value).then(info => {
+        if (!info || !info.data || !info.data.url) return
+        prefetchedSongInfo.set(key, { info, ts: Date.now() })
+        if (prefetchedSongInfo.size > 6) {
+            const first = prefetchedSongInfo.keys().next().value
+            prefetchedSongInfo.delete(first)
+        }
+    }).catch(() => {})
+}
+
+function takePrefetchedSongInfo(id) {
+    const key = id + ':' + quality.value
+    const hit = prefetchedSongInfo.get(key)
+    if (!hit) return null
+    if (Date.now() - hit.ts > 10 * 60 * 1000) {
+        prefetchedSongInfo.delete(key)
+        return null
+    }
+    prefetchedSongInfo.delete(key)
+    return hit.info
+}
+
 export async function getSongUrl(id, index, autoplay, isLocal) {
     const cur = (songList.value || [])[currentIndex.value]
     // 切歌瞬间先清空歌词：否则新歌取址/取歌词期间会一直显示上一首的歌词，
@@ -1019,6 +1175,13 @@ export async function getSongUrl(id, index, autoplay, isLocal) {
     setSongToWindows()
     const unblockOn = await windowApi.getSettings().then(s => s?.unblock?.enabled !== false).catch(() => true)
     // 不再用 check/music 决定分支（VIP 曲同样返回 success，导致拿不到完整 URL 时不会尝试解灰），统一以 URL 结果为准
+    const prefetched = takePrefetchedSongInfo(id)
+    if (prefetched) {
+        // 命中预取：跳过接口往返，直接进入播放器创建，减少切歌等待
+        playBySongInfo(prefetched, id, autoplay, unblockOn)
+        loadLyric(id, cur)
+        return
+    }
     getMusicUrl(id, quality.value).then(songInfo => {
         playBySongInfo(songInfo, id, autoplay, unblockOn)
     }).catch(async (err) => {
@@ -1065,11 +1228,15 @@ export function startMusic() {
 export function pauseMusic() {
     clearInterval(musicProgress)
     if(currentMusic.value && playing.value) {
-        currentMusic.value.fade(volume.value,0,200)
-        currentMusic.value.once('fade', () => {
+        if (transitionMode === 'fade' && fadeOutMs > 0) {
+            fadeHowl(currentMusic.value, volume.value, 0, fadeOutMs, () => {
+                currentMusic.value.pause()
+                playing.value = false
+            })
+        } else {
             currentMusic.value.pause()
             playing.value = false
-        })
+        }
     }
     if(videoIsPlaying.value) {
         musicVideoDOM.value.pause()
@@ -1315,11 +1482,10 @@ export function setSleepTimer(minutes) {
     sleepTimer = setTimeout(() => {
         sleepDeadline = null
         if (currentMusic.value && playing.value) {
-            currentMusic.value.fade(volume.value, 0, 3000)
-            setTimeout(() => {
+            fadeHowl(currentMusic.value, volume.value, 0, 3000, () => {
                 pauseMusic()
                 if (currentMusic.value) currentMusic.value.volume(volume.value)
-            }, 3200)
+            })
         }
         noticeOpen('睡眠定时已到，停止播放', 2)
     }, minutes * 60 * 1000)

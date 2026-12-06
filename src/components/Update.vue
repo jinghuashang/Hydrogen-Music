@@ -15,6 +15,13 @@
   const totalSize = computed(() => otherStore.autoUpdateTotalSize)
   const downloadedSize = computed(() => otherStore.autoUpdateDownloadedSize)
 
+  // 版本显示：0.2.6 → v0.2.6；0.2.6-preview.10041 → v0.2.6 Preview 10041
+  const versionLabel = computed(() => {
+    const v = String(otherStore.newVersion || '')
+    const m = v.match(/^(\d+\.\d+\.\d+)-preview\.(\d+)$/)
+    return m ? `v${m[1]} Preview ${m[2]}` : `v${v}`
+  })
+
   const formattedReleaseBody = computed(() => {
     if (!otherStore.releaseBody) return '暂无更新说明'
     const filtered = otherStore.releaseBody
@@ -117,7 +124,7 @@
       <div class="update-body">
         <div class="version-info">
           <span class="version-label">最新版本</span>
-          <span class="version-number">V{{ otherStore.newVersion }}</span>
+          <span class="version-number">{{ versionLabel }}</span>
         </div>
         <div class="release-body">
           <div class="release-label">更新内容</div>

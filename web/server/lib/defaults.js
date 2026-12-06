@@ -2,6 +2,10 @@
 function defaultSettings() {
   return {
     music: {
+      transitionMode: 'smart',
+      transitionDuration: 4,
+      fadeInDuration: 0.4,
+      fadeOutDuration: 0.2,
       level: 'standard',
       lyricSize: '20',
       tlyricSize: '14',

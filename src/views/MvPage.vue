@@ -7,6 +7,7 @@
   import { usePlayerStore } from '../store/playerStore'
   import { useUserStore } from '../store/userStore'
   import { noticeOpen } from '../utils/dialog'
+  import { formatCommentText } from '../utils/commentText'
 
   const route = useRoute()
   const router = useRouter()
@@ -171,7 +172,7 @@
                 </div>
                 <div class="mv-comment-body">
                   <div class="mv-nickname">{{ (item.user && item.user.nickname) || '匿名用户' }}</div>
-                  <div class="mv-text">{{ item.content }}</div>
+                  <div class="mv-text">{{ formatCommentText(item.content) }}</div>
                   <div class="mv-foot">
                     <span class="mv-time">{{ formatTime(item.time) }}</span>
                     <button class="mv-like" :class="{ liked: item.liked }" @click="toggleLike(item)">
@@ -192,7 +193,7 @@
                 </div>
                 <div class="mv-comment-body">
                   <div class="mv-nickname">{{ (item.user && item.user.nickname) || '匿名用户' }}</div>
-                  <div class="mv-text">{{ item.content }}</div>
+                  <div class="mv-text">{{ formatCommentText(item.content) }}</div>
                   <div class="mv-foot">
                     <span class="mv-time">{{ formatTime(item.time) }}</span>
                     <button class="mv-like" :class="{ liked: item.liked }" @click="toggleLike(item)">

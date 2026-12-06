@@ -56,6 +56,19 @@ const lyricSize = ref(20)
 const tlyricSize = ref(13)
 const rlyricSize = ref(12)
 const lyricInterlude = ref(13)
+const transitionMode = ref('smart')
+const transitionModeOptions = [
+    { label: '智能过渡', value: 'smart' },
+    { label: '淡入淡出', value: 'fade' },
+    { label: '无缝切歌', value: 'gapless' },
+    { label: '关闭', value: 'off' },
+]
+const transitionDuration = ref(4)
+const transitionOptions = [2, 3, 4, 5, 6, 8, 10].map(v => ({ label: v + ' 秒', value: v }))
+const fadeInDuration = ref(0.4)
+const fadeOutDuration = ref(0.2)
+const fadeInOptions = [0.2, 0.3, 0.4, 0.6, 0.8, 1, 1.5, 2].map(v => ({ label: v + ' 秒', value: v }))
+const fadeOutOptions = [0.1, 0.2, 0.3, 0.5, 0.8, 1].map(v => ({ label: v + ' 秒', value: v }))
 const globalShortcuts = ref(false)
 const quitApp = ref('minimize')
 const quitAppOptions = ref([
@@ -124,6 +137,13 @@ onActivated(() => {
         tlyricSize.value = settings.music.tlyricSize
         rlyricSize.value = settings.music.rlyricSize
         lyricInterlude.value = settings.music.lyricInterlude
+        transitionMode.value = ['off', 'smart', 'fade', 'gapless'].includes(settings.music.transitionMode)
+            ? settings.music.transitionMode
+            : (settings.music.smartTransition !== false ? 'smart'
+                : (settings.music.gaplessEnabled ? 'gapless' : (settings.music.fadeEnabled ? 'fade' : 'off')))
+        transitionDuration.value = Number(settings.music.transitionDuration) || 4
+        fadeInDuration.value = Number(settings.music.fadeInDuration) || 0.4
+        fadeOutDuration.value = Number(settings.music.fadeOutDuration) || 0.2
         videoFolder.value = normalizeLocalDirPath(settings.local.videoFolder)
         downloadFolder.value = normalizeLocalDirPath(settings.local.downloadFolder)
         localFolder.value = Array.isArray(settings.local.localFolder)
@@ -207,6 +227,10 @@ const setAppSettings = async () => {
             tlyricSize: tlyricSize.value,
             rlyricSize: rlyricSize.value,
             lyricInterlude: lyricInterlude.value,
+            transitionMode: transitionMode.value,
+            transitionDuration: transitionDuration.value,
+            fadeInDuration: fadeInDuration.value,
+            fadeOutDuration: fadeOutDuration.value,
             coverBlur: playerStore.coverBlur,
             lyricBlur: playerStore.lyricBlur,
             musicVideo: playerStore.musicVideo,
@@ -270,6 +294,7 @@ const setAppSettings = async () => {
     }
     const sent = windowApi.setSettings(JSON.stringify(settings))
     if (sent && typeof sent.then === 'function') await sent
+    refreshTransitionSettings(settings)
 }
 
 /** Web：将当前表单写入网关 settings.json 并回灌 Pinia，便于多浏览器立即一致 */
@@ -832,6 +857,34 @@ const testMirrors = async () => {
                             <div class="option-name">歌词间奏等待时间(单位：秒)</div>
                             <div class="option-operation">
                                 <input v-model="lyricInterlude" name="lyricInterlude" @change="persistWebSettingsFromForm">
+                            </div>
+                        </div>
+                        <div class="option">
+                            <div class="option-name">切歌过渡模式</div>
+                            <div class="option-operation">
+                                <Selector v-model="transitionMode" :options="transitionModeOptions"
+                                    @update:modelValue="setAppSettings()"></Selector>
+                            </div>
+                        </div>
+                        <div class="option" v-if="transitionMode === 'smart'">
+                            <div class="option-name">过渡时长</div>
+                            <div class="option-operation">
+                                <Selector v-model="transitionDuration" :options="transitionOptions"
+                                    @update:modelValue="setAppSettings()"></Selector>
+                            </div>
+                        </div>
+                        <div class="option" v-if="transitionMode === 'fade'">
+                            <div class="option-name">淡入时长</div>
+                            <div class="option-operation">
+                                <Selector v-model="fadeInDuration" :options="fadeInOptions"
+                                    @update:modelValue="setAppSettings()"></Selector>
+                            </div>
+                        </div>
+                        <div class="option" v-if="transitionMode === 'fade'">
+                            <div class="option-name">淡出时长</div>
+                            <div class="option-operation">
+                                <Selector v-model="fadeOutDuration" :options="fadeOutOptions"
+                                    @update:modelValue="setAppSettings()"></Selector>
                             </div>
                         </div>
                         <div class="option">
