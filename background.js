@@ -9,6 +9,10 @@ const InitTray = require('./src/electron/tray')
 const registerShortcuts = require('./src/electron/shortcuts')
 const { applyTaskbarLyric, setTaskbarStyle, styleFromSettings } = require('./src/electron/taskbarLyric')
 const DesktopLyric = require('./src/desktopLyric/desktopLyricManager')
+const {
+    checkUpdate,
+    normalizeUpdateSource,
+} = require('./src/electron/updateChecker')
 
 const { app, BrowserWindow, globalShortcut, shell, session } = require('electron')
 const fs = require('fs')
@@ -95,79 +99,6 @@ async function getFastestMirror() {
     return ''
 }
 
-// 带重定向上限的 HTTPS GET（避免被无限重定向挂死）
-function httpsGetText(urlStr, maxRedirects = 5) {
-    const https = require('https')
-    const { URL } = require('url')
-    return new Promise((resolve, reject) => {
-        const request = (target, redirects) => {
-            if (redirects <= 0) {
-                reject(new Error('重定向次数超限'))
-                return
-            }
-            const parsed = new URL(target)
-            const options = {
-                hostname: parsed.hostname,
-                port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
-                path: parsed.pathname + parsed.search,
-                headers: {
-                    'User-Agent': 'Hydrogen-Music',
-                    'Accept': 'application/vnd.github.v3+json'
-                }
-            }
-            const req = https.get(options, (res) => {
-                if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-                    res.resume()
-                    request(res.headers.location, redirects - 1)
-                    return
-                }
-                let data = ''
-                res.on('data', chunk => data += chunk)
-                res.on('end', () => resolve({ status: res.statusCode, body: data }))
-                res.on('error', reject)
-            })
-            req.on('error', reject)
-            req.setTimeout(15000, () => req.destroy(new Error('请求超时')))
-        }
-        request(urlStr, maxRedirects)
-    })
-}
-
-// 依次尝试官方源获取最新 release
-// 安全：安全元数据（下载地址/摘要）只信任 GitHub 官方 API，镜像仅用于加速资产下载
-// 版本规则：正式版 X.Y.Z；预览版 X.Y.Z-preview.N（GitHub 标记 prerelease）。
-// 正式版只接收正式版；预览版可以接收更高版本（含正式版收尾）。
-async function fetchLatestRelease({ allowPrerelease = false } = {}) {
-    const repo = 'https://api.github.com/repos/jinghuashang/Hydrogen-Music'
-    const candidates = [`${repo}/releases?per_page=30`, `${repo}/releases/latest`]
-
-    for (const url of candidates) {
-        try {
-            const { status, body } = await httpsGetText(url)
-            if (status !== 200) continue
-            const data = JSON.parse(body)
-            const releases = Array.isArray(data) ? data : [data]
-            let best = null
-            for (const release of releases) {
-                if (!release || !release.tag_name || release.draft) continue
-                if (!allowPrerelease && release.prerelease) continue
-                if (!best) { best = release; continue }
-                const candidate = release.tag_name.replace(/^v/, '')
-                const currentBest = best.tag_name.replace(/^v/, '')
-                if (isNewerVersion(candidate, currentBest)) best = release
-            }
-            if (best) return { release: best, mirror: null }
-        } catch (_) {}
-    }
-    console.warn('[update] 无法获取最新 release（api.github.com 不可达）')
-    return null
-}
-
-function pickExeAsset(release) {
-    return release.assets.find(a => a.name.includes('Setup') && a.name.endsWith('.exe'))
-        || release.assets.find(a => a.name.endsWith('.exe'))
-        || null
-}
 
 let myWindow = null
 
@@ -299,7 +230,7 @@ const createWindow = () => {
     win.once('ready-to-show', () => {
         win.show()
         if(process.resourcesPath.indexOf('\\node_modules\\') == -1) {
-            checkForGithubUpdate(win)
+            checkForUpdate(win)
         }
     })
     winstate.manage(win)
@@ -320,6 +251,17 @@ const createWindow = () => {
     // 手动检测更新
     const { ipcMain } = require('electron')
     ipcMain.handle('start-update-download', async () => startUpdateDownload(win))
+    ipcMain.handle('open-update-download', async () => {
+        const openUrl = pendingUpdate?.openUrl
+            || 'https://github.com/jinghuashang/Hydrogen-Music/releases'
+        if (!/^https:\/\//i.test(String(openUrl))) return false
+        try {
+            await shell.openExternal(openUrl)
+            return true
+        } catch {
+            return false
+        }
+    })
     ipcMain.handle('install-update', async () => {
         if (!pendingUpdate || !pendingUpdate.savePath) return 'not-ready'
         // 安装前重新校验磁盘文件，避免下载完成到点击安装之间被替换（TOCTOU）
@@ -355,37 +297,30 @@ const createWindow = () => {
     })
     ipcMain.handle('manual-check-update', async () => {
         const currentVersion = require('./package.json').version
-        const fetched = await fetchLatestRelease({ allowPrerelease: hasPreviewSuffix(currentVersion) })
-        if (!fetched) {
-            return { hasUpdate: false, error: '网络连接失败，请手动查看更新' }
-        }
+        const settings = settingsStore.get('settings') || {}
+        const source = normalizeUpdateSource(settings?.other?.updateSource)
         try {
-            const { release } = fetched
-            const latestVersion = release.tag_name.replace(/^v/, '')
-            if (!isNewerVersion(latestVersion, currentVersion)) {
-                console.log(`[update] manual check: current=${currentVersion} latest=${latestVersion} -> no update`)
-                return { hasUpdate: false }
-            }
-            console.log(`[update] manual check: current=${currentVersion} latest=${latestVersion} -> update available`)
-            const exeAsset = pickExeAsset(release)
-            if (!exeAsset) return { hasUpdate: false, error: '未找到安装包' }
-            if (!exeAsset.digest || !String(exeAsset.digest).startsWith('sha256:')) {
-                console.warn('[update] 官方资产缺少 sha256 摘要，拒绝自动更新')
-                return { hasUpdate: false, error: '更新包缺少校验摘要' }
+            const result = await checkUpdate({
+                currentVersion,
+                source,
+                platform: process.platform,
+                arch: process.arch,
+            })
+            if (!result?.hasUpdate || !result.pending) {
+                if (result?.error) console.warn(`[update] manual check: ${result.error}`)
+                else console.log(`[update] manual check: current=${currentVersion} source=${source} -> no update`)
+                return { hasUpdate: false, ...(result?.error ? { error: result.error } : {}) }
             }
             // 主进程持有下载地址与摘要；渲染层只能触发下载/安装，不能指定 URL
-            pendingUpdate = {
-                version: latestVersion,
-                remoteUrl: exeAsset.browser_download_url,
-                digest: exeAsset.digest,
-                savePath: null,
-            }
+            pendingUpdate = { ...result.pending }
+            console.log(`[update] manual check: current=${currentVersion} latest=${result.version} source=${result.sourceUsed} -> update available`)
             return {
                 hasUpdate: true,
-                version: latestVersion,
-                digest: exeAsset.digest,
+                version: result.version,
+                digest: result.pending.digest,
                 isWindows: process.platform === 'win32',
-                releaseBody: release.body || ''
+                releaseBody: result.releaseBody || '',
+                source: result.sourceUsed || source,
             }
         } catch (e) {
             return { hasUpdate: false, error: '检查更新失败' }
@@ -428,7 +363,7 @@ const createWindow = () => {
     DesktopLyric.init(win)
 }
 
-async function checkForGithubUpdate(win) {
+async function checkForUpdate(win) {
     const currentVersion = require('./package.json').version
     const settings = settingsStore.get('settings')
     const autoUpdate = settings?.other?.autoUpdate !== false
@@ -439,38 +374,33 @@ async function checkForGithubUpdate(win) {
         return
     }
 
-    const fetched = await fetchLatestRelease({ allowPrerelease: hasPreviewSuffix(currentVersion) })
-    if (!fetched) return
     try {
-        const { release } = fetched
-        const latestVersion = release.tag_name.replace(/^v/, '')
-        if (!isNewerVersion(latestVersion, currentVersion)) {
-            console.log(`[update] auto check: current=${currentVersion} latest=${latestVersion} -> no update`)
+        const source = normalizeUpdateSource(settings?.other?.updateSource)
+        const result = await checkUpdate({
+            currentVersion,
+            source,
+            platform: process.platform,
+            arch: process.arch,
+        })
+        if (!result?.hasUpdate || !result.pending) {
+            if (result?.error) console.warn(`[update] auto check: ${result.error}`)
+            else console.log(`[update] auto check: current=${currentVersion} source=${source} -> no update`)
             return
         }
-        console.log(`[update] auto check: current=${currentVersion} latest=${latestVersion} -> update available`)
-
-        const exeAsset = pickExeAsset(release)
-        if (!exeAsset) return
-        if (!exeAsset.digest || !String(exeAsset.digest).startsWith('sha256:')) {
-            console.warn('[update] 官方资产缺少 sha256 摘要，跳过自动更新')
-            return
-        }
-        pendingUpdate = {
-            version: latestVersion,
-            remoteUrl: exeAsset.browser_download_url,
-            digest: exeAsset.digest,
-            savePath: null,
-        }
+        console.log(`[update] auto check: current=${currentVersion} latest=${result.version} source=${result.sourceUsed} -> update available`)
+        pendingUpdate = { ...result.pending }
         win.webContents.send('check-update', {
-            version: latestVersion,
-            digest: exeAsset.digest,
+            version: result.version,
+            digest: result.pending.digest,
             isWindows: process.platform === 'win32',
-            releaseBody: release.body || ''
+            releaseBody: result.releaseBody || '',
+            source: result.sourceUsed || source,
         })
         // 下载由主进程发起（渲染层不接触 URL/摘要）
         if (process.platform === 'win32') startUpdateDownload(win)
-    } catch (e) {}
+    } catch (e) {
+        console.warn('[update] auto check failed:', e && e.message)
+    }
 }
 
 // 自动下载更新（带重定向上限与 SHA-256 校验）；下载完成后由用户确认安装
@@ -487,16 +417,25 @@ async function startUpdateDownload(win) {
     let cancelled = false
     autoUpdateCancelFn = () => { cancelled = true }
     try {
-        // 镜像仅用于加速资产下载；摘要来自官方 API，内容被篡改会在校验时失败
-        const mirror = await getFastestMirror()
+        // 官方源使用 Mirror酱 返回的带时效地址（不走 GitHub 镜像前缀）；
+        // GitHub 源继续用镜像加速资产下载，摘要来自官方 API，内容被篡改会在校验时失败
         let url = pendingUpdate.remoteUrl
-        if (mirror) {
-            let ok = false
-            try {
-                const u = new URL(String(mirror))
-                ok = u.protocol === 'https:'
-            } catch {}
-            if (ok) url = String(mirror).replace(/\/?$/, '/') + pendingUpdate.remoteUrl
+        if (!/^https:\/\//i.test(String(url || ''))) {
+            autoUpdateCancelFn = null
+            downloadInFlight = false
+            win.webContents.send('auto-update-status', { status: 'failed', error: '下载地址无效' })
+            return 'failed'
+        }
+        if (pendingUpdate.useMirror !== false) {
+            const mirror = await getFastestMirror()
+            if (mirror) {
+                let ok = false
+                try {
+                    const u = new URL(String(mirror))
+                    ok = u.protocol === 'https:'
+                } catch {}
+                if (ok) url = String(mirror).replace(/\/?$/, '/') + pendingUpdate.remoteUrl
+            }
         }
         autoUpdateCancelFn = null
         if (cancelled) { downloadInFlight = false; return 'cancelled' }
@@ -516,7 +455,11 @@ function autoDownloadAndInstall(win, url, expectedDigest = '') {
     const crypto = require('crypto')
 
     const tempDir = os.tmpdir()
-    const fileName = (url.split('/').pop() || '').split('?')[0] || 'Hydrogen.Music.Setup.exe'
+    const fallbackName = process.platform === 'win32'
+        ? `Hydrogen.Music.Setup.${String(pendingUpdate?.version || 'update').replace(/-preview\./i, '-preview.')}.exe`
+        : `Hydrogen.Music.${String(pendingUpdate?.version || 'update')}`
+    const rawName = (url.split('/').pop() || '').split('?')[0] || fallbackName
+    const fileName = (process.platform === 'win32' && !/\.exe$/i.test(rawName)) ? fallbackName : (rawName || fallbackName)
     const savePath = path.join(tempDir, fileName)
 
     let currentReq = null
@@ -690,33 +633,5 @@ function autoDownloadAndInstall(win, url, expectedDigest = '') {
 
 }
 
-function hasPreviewSuffix(version) {
-    return /-preview\.\d+$/.test(String(version || ''))
-}
-
-function parseSemver(version) {
-    const m = String(version || '').match(/^(\d+)\.(\d+)\.(\d+)(?:-preview\.(\d+))?$/)
-    if (!m) return null
-    return {
-        major: Number(m[1]),
-        minor: Number(m[2]),
-        patch: Number(m[3]),
-        preview: m[4] === undefined ? null : Number(m[4]),
-    }
-}
-
-function isNewerVersion(latest, current) {
-    const a = parseSemver(latest)
-    const b = parseSemver(current)
-    if (!a || !b) return String(latest).localeCompare(String(current)) > 0
-    for (const key of ['major', 'minor', 'patch']) {
-        if (a[key] !== b[key]) return a[key] > b[key]
-    }
-    // 同号版本：正式版 > 预览版；预览版之间按编号
-    if (a.preview === null && b.preview === null) return false
-    if (a.preview === null) return true
-    if (b.preview === null) return false
-    return a.preview > b.preview
-}
 
 process.env['ELECTRON_DISABLE_SECURITY_WARNINGS'] = 'true';

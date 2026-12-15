@@ -175,6 +175,7 @@ module.exports = IpcMainEvent = (win, app) => {
             if (!Object.prototype.hasOwnProperty.call(settings.music, 'fadeInDuration')) settings.music.fadeInDuration = 0.4
             if (!Object.prototype.hasOwnProperty.call(settings.music, 'fadeOutDuration')) settings.music.fadeOutDuration = 0.2
             if (!Object.prototype.hasOwnProperty.call(settings.other, 'autoUpdate')) settings.other.autoUpdate = true
+            if (!Object.prototype.hasOwnProperty.call(settings.other, 'updateSource')) settings.other.updateSource = 'official'
             if (!Object.prototype.hasOwnProperty.call(settings.other, 'autoMirror')) settings.other.autoMirror = true
             if (!Object.prototype.hasOwnProperty.call(settings.other, 'githubMirror')) settings.other.githubMirror = ''
             if (!Object.prototype.hasOwnProperty.call(settings.other, 'logToFile')) settings.other.logToFile = false
@@ -275,6 +276,7 @@ module.exports = IpcMainEvent = (win, app) => {
                     updateProxy: '',
                     externalUnblockUrl: '',
                     autoUpdate: true,
+                    updateSource: 'official',
                     autoMirror: true,
                     githubMirror: '',
                     logToFile: false,

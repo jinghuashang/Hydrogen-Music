@@ -196,6 +196,7 @@ contextBridge.exposeInMainWorld('windowApi', {
     openLogDir: () => ipcRenderer.send('open-log-dir'),
     getDesktopSources: () => ipcRenderer.invoke('get-desktop-sources'),
     manualCheckUpdate: () => ipcRenderer.invoke('manual-check-update'),
+    openUpdateDownload: () => ipcRenderer.invoke('open-update-download'),
     startUpdateDownload: () => ipcRenderer.invoke('start-update-download'),
     installUpdate: () => ipcRenderer.invoke('install-update'),
     cancelAutoDownloadUpdate: () => ipcRenderer.send('cancel-auto-download-update'),

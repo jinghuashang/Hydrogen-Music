@@ -39,6 +39,7 @@ function defaultSettings() {
       quitApp: 'minimize',
       updateProxy: '',
       externalUnblockUrl: '',
+      updateSource: 'official',
       logToFile: false,
     },
     unblock: {

@@ -96,6 +96,12 @@ const appVersion = ref('')
 const isCheckingUpdate = ref(false)
 const unblockEnabled = ref(false)
 const autoUpdate = ref(true)
+const updateSource = ref('official')
+const updateSourceOptions = [
+    { label: '官方源（Mirror酱）', value: 'official' },
+    { label: 'GitHub 官方', value: 'github' },
+    { label: 'GitHub 镜像加速', value: 'githubMirror' },
+]
 const autoMirror = ref(true)
 const lyricCompletion = ref(false)
 const githubMirror = ref('')
@@ -157,6 +163,9 @@ onActivated(() => {
         customFont.value = settings.other.customFont
         updateProxy.value = settings.other.updateProxy || ''
         autoUpdate.value = settings.other.autoUpdate !== false
+        updateSource.value = ['official', 'github', 'githubMirror'].includes(settings.other.updateSource)
+            ? settings.other.updateSource
+            : 'official'
         autoMirror.value = settings.other.autoMirror !== false
         githubMirror.value = settings.other.githubMirror || ''
         logToFile.value = settings.other.logToFile === true
@@ -252,6 +261,7 @@ const setAppSettings = async () => {
             customFont: customFont.value,
             updateProxy: updateProxy.value,
             autoUpdate: autoUpdate.value,
+            updateSource: updateSource.value,
             autoMirror: autoMirror.value,
             githubMirror: githubMirror.value,
             logToFile: logToFile.value,
@@ -1431,6 +1441,13 @@ const testMirrors = async () => {
                             <div class="option-name">退出应用时</div>
                             <div class="option-operation">
                                 <Selector v-model="quitApp" :options="quitAppOptions" @update:modelValue="persistWebSettingsFromForm"></Selector>
+                            </div>
+                        </div>
+                        <div class="option" v-if="!isWebClient">
+                            <div class="option-name">更新源</div>
+                            <div class="option-operation">
+                                <Selector v-model="updateSource" :options="updateSourceOptions"
+                                    @update:modelValue="setAppSettings()"></Selector>
                             </div>
                         </div>
                         <div class="option" v-if="!isWebClient">

@@ -93,7 +93,14 @@
         otherStore.autoUpdateError = '下载启动失败'
       }
     } else {
-      windowApi.toRegister("https://github.com/jinghuashang/Hydrogen-Music/releases")
+      try {
+        const opened = typeof windowApi.openUpdateDownload === 'function'
+          ? await windowApi.openUpdateDownload()
+          : false
+        if (!opened) windowApi.toRegister("https://github.com/jinghuashang/Hydrogen-Music/releases")
+      } catch (e) {
+        windowApi.toRegister("https://github.com/jinghuashang/Hydrogen-Music/releases")
+      }
       close()
     }
   }
