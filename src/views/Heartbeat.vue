@@ -55,13 +55,23 @@ function getArtistNames(ar) { return ar?.length ? ar.map(a => a?.name || a).join
 
 // 心动页封面：默认带立体阴影，鼠标移动时跟随光标做按压倾斜（与播放页封面一致）
 const FM_COVER_TILT = 7
+const FM_COVER_REBOUND_MS = 560
+let fmCoverReboundTimer = null
+function stopFmCoverRebound(el) {
+  if (fmCoverReboundTimer) {
+    clearTimeout(fmCoverReboundTimer)
+    fmCoverReboundTimer = null
+  }
+  el.classList.remove('fm-cover--rebounding')
+}
 function onFmCoverMove(event) {
   const el = event.currentTarget
+  stopFmCoverRebound(el)
   const rect = el.getBoundingClientRect()
   if (!rect.width || !rect.height) return
   const px = (event.clientX - rect.left) / rect.width - 0.5
   const py = (event.clientY - rect.top) / rect.height - 0.5
-  el.style.setProperty('--tilt-x', (py * FM_COVER_TILT * 2).toFixed(2) + 'deg')
+  el.style.setProperty('--tilt-x', (-py * FM_COVER_TILT * 2).toFixed(2) + 'deg')
   el.style.setProperty('--tilt-y', (px * FM_COVER_TILT * 2).toFixed(2) + 'deg')
   el.style.setProperty('--tilt-scale', '0.985')
   el.style.setProperty('--tilt-sx', (-px * 10).toFixed(1) + 'px')
@@ -71,7 +81,15 @@ function onFmCoverMove(event) {
 }
 function onFmCoverLeave(event) {
   const el = event.currentTarget
+  stopFmCoverRebound(el)
+  // 移出时用带回弹的超调缓动回正，而不是立即复位
+  el.classList.add('fm-cover--rebounding')
+  void el.offsetWidth
   ;['--tilt-x', '--tilt-y', '--tilt-scale', '--tilt-sx', '--tilt-sy', '--tilt-blur', '--tilt-alpha'].forEach(k => el.style.removeProperty(k))
+  fmCoverReboundTimer = setTimeout(() => {
+    el.classList.remove('fm-cover--rebounding')
+    fmCoverReboundTimer = null
+  }, FM_COVER_REBOUND_MS)
 }
 
 // 歌词解析
@@ -388,12 +406,14 @@ onUnmounted(() => {
       <div class="fm-main">
         <!-- 左：大封面 -->
         <div class="fm-left">
-          <div class="fm-cover" @mousemove="onFmCoverMove" @mouseleave="onFmCoverLeave">
+          <div class="fm-cover-stage">
+            <div class="fm-cover" @mousemove="onFmCoverMove" @mouseleave="onFmCoverLeave">
+              <Transition name="fm-fade" mode="out-in">
+                <img :key="currentFmSong.id" :src="getCoverUrl(currentFmSong)" @error="$event.target.style.display='none'" alt="">
+              </Transition>
+            </div>
             <span class="corner c1"></span><span class="corner c2"></span>
             <span class="corner c3"></span><span class="corner c4"></span>
-            <Transition name="fm-fade" mode="out-in">
-              <img :key="currentFmSong.id" :src="getCoverUrl(currentFmSong)" @error="$event.target.style.display='none'" alt="">
-            </Transition>
           </div>
         </div>
 
@@ -582,12 +602,19 @@ onUnmounted(() => {
   align-items: center;
 }
 
-.fm-cover {
+.fm-cover-stage {
   position: relative;
+  flex-shrink: 0;
   /* 与右侧栏同一高度公式：高度取"主区高度"与"42vw"的较小值（下限 320px），
      保证任何窗口尺寸下都是正方形且与右侧文字块等高同步缩放 */
   height: clamp(320px, 42vw, 100%);
   aspect-ratio: 1 / 1;
+}
+
+.fm-cover {
+  position: relative;
+  width: 100%;
+  height: 100%;
   background: rgba(0, 0, 0, 0.04);
   border: 1px solid rgba(0, 0, 0, 0.35);
   perspective: 1200px;
@@ -595,25 +622,30 @@ onUnmounted(() => {
   transform-style: preserve-3d;
   box-shadow: var(--tilt-sx, 0px) var(--tilt-sy, 10px) var(--tilt-blur, 28px) rgba(0, 0, 0, var(--tilt-alpha, 0.2));
   transition: transform 0.16s cubic-bezier(0.3, 0.79, 0.55, 0.99), box-shadow 0.16s cubic-bezier(0.3, 0.79, 0.55, 0.99);
+  &.fm-cover--rebounding {
+    transition: transform 0.56s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.56s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
   img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
   }
-  .corner {
-    width: 1.4vh;
-    height: 1.4vh;
-    position: absolute;
-    z-index: 2;
-    border: 0 solid #1a1a1a;
-    pointer-events: none;
-  }
-  .c1 { top: -5Px; left: -5Px; border-top-width: 2Px; border-left-width: 2Px; }
-  .c2 { top: -5Px; right: -5Px; border-top-width: 2Px; border-right-width: 2Px; }
-  .c3 { bottom: -5Px; right: -5Px; border-bottom-width: 2Px; border-right-width: 2Px; }
-  .c4 { bottom: -5Px; left: -5Px; border-bottom-width: 2Px; border-left-width: 2Px; }
 }
+
+/* 与播放页一致：四角标记固定在封面外侧，不跟随封面倾斜 */
+.fm-cover-stage .corner {
+  width: 1.4vh;
+  height: 1.4vh;
+  position: absolute;
+  z-index: 2;
+  border: 0 solid #1a1a1a;
+  pointer-events: none;
+}
+.fm-cover-stage .c1 { top: -5Px; left: -5Px; border-top-width: 2Px; border-left-width: 2Px; }
+.fm-cover-stage .c2 { top: -5Px; right: -5Px; border-top-width: 2Px; border-right-width: 2Px; }
+.fm-cover-stage .c3 { bottom: -5Px; right: -5Px; border-bottom-width: 2Px; border-right-width: 2Px; }
+.fm-cover-stage .c4 { bottom: -5Px; left: -5Px; border-bottom-width: 2Px; border-left-width: 2Px; }
 
 .fm-right {
   flex: 1;

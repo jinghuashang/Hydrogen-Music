@@ -101,16 +101,27 @@
 
   // ---------- 封面交互：悬停按压倾斜 + 点击切换「歌曲详情」 ----------
   const MAX_TILT = 7 // 最大倾斜角，越大越"压"
+  const COVER_REBOUND_MS = 560
+  let coverReboundTimer = null
+
+  const stopCoverRebound = (el) => {
+    if (coverReboundTimer) {
+      clearTimeout(coverReboundTimer)
+      coverReboundTimer = null
+    }
+    el.classList.remove('cover--rebounding')
+  }
 
   // 鼠标在哪一角，哪一角就往里压（近角抬起、远角沉下）
   const onCoverMove = (event) => {
     if (videoIsPlaying.value) return
     const el = event.currentTarget
+    stopCoverRebound(el)
     const rect = el.getBoundingClientRect()
     if (!rect.width || !rect.height) return
     const px = (event.clientX - rect.left) / rect.width - 0.5
     const py = (event.clientY - rect.top) / rect.height - 0.5
-    el.style.setProperty('--tilt-x', (py * MAX_TILT * 2).toFixed(2) + 'deg')
+    el.style.setProperty('--tilt-x', (-py * MAX_TILT * 2).toFixed(2) + 'deg')
     el.style.setProperty('--tilt-y', (px * MAX_TILT * 2).toFixed(2) + 'deg')
     el.style.setProperty('--tilt-scale', '0.985')
     el.style.setProperty('--tilt-sx', (-px * 10).toFixed(1) + 'px')
@@ -121,7 +132,15 @@
 
   const onCoverLeave = (event) => {
     const el = event.currentTarget
+    stopCoverRebound(el)
+    // 移出时用带回弹的超调缓动回正，而不是立即复位
+    el.classList.add('cover--rebounding')
+    void el.offsetWidth
     ;['--tilt-x','--tilt-y','--tilt-scale','--tilt-sx','--tilt-sy','--tilt-blur','--tilt-alpha'].forEach(k => el.style.removeProperty(k))
+    coverReboundTimer = setTimeout(() => {
+      el.classList.remove('cover--rebounding')
+      coverReboundTimer = null
+    }, COVER_REBOUND_MS)
   }
 
   const onCoverClick = () => {
@@ -323,7 +342,8 @@
       width: 100%;
       height: 100%;
       transition: 0.2s;
-      overflow: hidden;
+      /* 允许封面阴影向容器外晕染，避免被裁成方形边界 */
+      overflow: visible;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -341,6 +361,12 @@
           transition: transform 0.16s cubic-bezier(.3,.79,.55,.99), opacity 0.1s linear;
           transform-style: preserve-3d;
           &.cover--tiltable { cursor: pointer; }
+          &.cover--rebounding{
+            transition: transform 0.56s cubic-bezier(.34,1.56,.64,1), opacity 0.1s linear;
+            img{
+              transition: box-shadow 0.56s cubic-bezier(.34,1.56,.64,1);
+            }
+          }
           img{
             width: 100%;
             max-height: 38vh;
@@ -370,6 +396,7 @@
           width: 4vh;
           height: 4vh;
           position: absolute;
+          pointer-events: none;
         }
         .c-border1{
           top: 1vh;
