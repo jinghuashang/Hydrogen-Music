@@ -4,7 +4,7 @@ Hydrogen Music 的 Android 客户端，基于 Flutter 实现，使用纯 Dart �
 
 > **开源说明**：Android 客户端代码目前**暂未开源**，仅通过 [Hydrogen Music Releases](https://github.com/jinghuashang/Hydrogen-Music/releases) 分发 APK 安装包。
 
-- **当前版本**：`v0.2.8`（Android，正式版）
+- **当前版本**：`v0.2.9 Preview 10057`（Android，预览版）
 - **系统要求**：Android 6.0（API 21）及以上
 - **包名**：`com.hydrogen.hydrogen_music`
 
@@ -45,11 +45,14 @@ Hydrogen Music 的 Android 客户端，基于 Flutter 实现，使用纯 Dart �
 
 ## 📦 下载与安装
 
-1. 前往主项目 [GitHub Releases](https://github.com/jinghuashang/Hydrogen-Music/releases) 下载对应版本的 `.apk`。
+- **应用内更新**：默认使用官方源（`mirror.jinghuashang.cn`）加速下载，可在「设置 → 更新」切换正式版 / 预览版渠道。
+- **GitHub Releases**：[下载页](https://github.com/jinghuashang/Hydrogen-Music/releases)
+
+1. 下载对应版本的 `.apk` 安装（也可在应用内检查更新）。
 2. 在系统设置中允许安装未知来源应用后完成安装。
 3. 打开应用，在「我的 → 登录」中选择扫码、手机、邮箱、Cookie 或网页登录。
 
-> 当前正式版（`v0.2.8`）使用 Android Debug 签名用于测试；如已安装旧版本且签名不一致，请卸载后再安装该版本。
+> 当前预览版（`v0.2.9 Preview 10057`）使用 Release 模式构建，沿用上一预览版的 Android Debug 签名，可从 Preview 10056 直接覆盖安装。
 
 ---
 

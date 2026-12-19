@@ -246,7 +246,9 @@
     letter-spacing: 0.12em;
     cursor: pointer;
     transition: 0.18s;
+    outline: none;
     &:hover{ background: rgba(0, 0, 0, 0.86); border-color: rgba(0, 0, 0, 0.86); color: #fff; }
+    &:focus, &:focus-visible{ outline: none; }
   }
   .mv-head-text{ min-width: 0; flex: 1 1 auto; display: flex; align-items: baseline; gap: 10Px; }
   .mv-title{
@@ -378,13 +380,16 @@
     align-items: center;
     gap: 3Px;
     border: none;
+    border-radius: 0;
     background: none;
     padding: 0;
     font-size: 9.5Px;
     color: #9a9a9a;
     cursor: pointer;
     transition: 0.2s;
+    outline: none;
     &:hover{ color: rgba(0, 0, 0, 0.6); }
+    &:focus, &:focus-visible{ outline: none; }
     &.liked{ color: #e04b4b; }
   }
   .mv-more{
@@ -401,7 +406,9 @@
       padding: 5Px 14Px;
       cursor: pointer;
       transition: 0.18s;
+      outline: none;
       &:hover{ background: rgba(0, 0, 0, 0.86); border-color: rgba(0, 0, 0, 0.86); color: #fff; }
+      &:focus, &:focus-visible{ outline: none; }
     }
   }
   .mv-empty{

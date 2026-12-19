@@ -346,7 +346,7 @@
             max-height: 38vh;
             object-fit: cover;
             vertical-align: bottom;
-            box-shadow: var(--tilt-sx, 0px) var(--tilt-sy, 8px) var(--tilt-blur, 16px) rgba(0, 0, 0, var(--tilt-alpha, 0.06));
+            box-shadow: var(--tilt-sx, 0px) var(--tilt-sy, 10px) var(--tilt-blur, 28px) rgba(0, 0, 0, var(--tilt-alpha, 0.2));
             transform: scale(1.03);
             animation: cover-in 0.3s 0.65s cubic-bezier(0.4, 0, 0.12, 1) forwards;
             @keyframes cover-in {

@@ -79,6 +79,7 @@
     display: flex;
     flex-direction: row;
     position: relative;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.13);
     &:hover{
         cursor: pointer;
     }

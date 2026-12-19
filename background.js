@@ -12,6 +12,7 @@ const DesktopLyric = require('./src/desktopLyric/desktopLyricManager')
 const {
     checkUpdate,
     normalizeUpdateSource,
+    verifyFileDigest,
 } = require('./src/electron/updateChecker')
 
 const { app, BrowserWindow, globalShortcut, shell, session } = require('electron')
@@ -266,16 +267,8 @@ const createWindow = () => {
         if (!pendingUpdate || !pendingUpdate.savePath) return 'not-ready'
         // 安装前重新校验磁盘文件，避免下载完成到点击安装之间被替换（TOCTOU）
         try {
-            const crypto = require('crypto')
-            const hash = crypto.createHash('sha256')
-            await new Promise((resolve, reject) => {
-                fs.createReadStream(pendingUpdate.savePath)
-                    .on('data', (chunk) => hash.update(chunk))
-                    .on('error', reject)
-                    .on('end', resolve)
-            })
-            const expect = String(pendingUpdate.digest || '').replace(/^sha256:/, '')
-            if (!expect || hash.digest('hex') !== expect) {
+            const valid = await verifyFileDigest(pendingUpdate.savePath, pendingUpdate.digest)
+            if (!valid) {
                 try { fs.unlinkSync(pendingUpdate.savePath) } catch (e) {}
                 pendingUpdate = null
                 return 'failed'
@@ -299,10 +292,12 @@ const createWindow = () => {
         const currentVersion = require('./package.json').version
         const settings = settingsStore.get('settings') || {}
         const source = normalizeUpdateSource(settings?.other?.updateSource)
+        const channel = settings?.other?.updateChannel || ''
         try {
             const result = await checkUpdate({
                 currentVersion,
                 source,
+                channel,
                 platform: process.platform,
                 arch: process.arch,
             })
@@ -376,9 +371,11 @@ async function checkForUpdate(win) {
 
     try {
         const source = normalizeUpdateSource(settings?.other?.updateSource)
+        const channel = settings?.other?.updateChannel || ''
         const result = await checkUpdate({
             currentVersion,
             source,
+            channel,
             platform: process.platform,
             arch: process.arch,
         })
@@ -452,7 +449,6 @@ function autoDownloadAndInstall(win, url, expectedDigest = '') {
     const https = require('https')
     const fs = require('fs')
     const os = require('os')
-    const crypto = require('crypto')
 
     const tempDir = os.tmpdir()
     const fallbackName = process.platform === 'win32'
@@ -506,19 +502,11 @@ function autoDownloadAndInstall(win, url, expectedDigest = '') {
         }
     }
 
-    const hashFile = (filePath) => new Promise((resolve, reject) => {
-        const hash = crypto.createHash('sha256')
-        fs.createReadStream(filePath)
-            .on('data', (chunk) => hash.update(chunk))
-            .on('error', reject)
-            .on('end', () => resolve(hash.digest('hex')))
-    })
-
     const finish = async () => {
         win.setProgressBar(-1)
-        if (expectedDigest && expectedDigest.startsWith('sha256:')) {
-            const actual = await hashFile(partPath)
-            if (actual !== expectedDigest.slice('sha256:'.length)) {
+        if (expectedDigest) {
+            const valid = await verifyFileDigest(partPath, expectedDigest)
+            if (!valid) {
                 try { fs.unlinkSync(partPath) } catch (e) {}
                 fail('安装包校验失败，已取消安装')
                 return

@@ -31,7 +31,7 @@
   </div>
 </template>
 <script setup>
-import { computed, onActivated, onDeactivated, ref } from "vue";
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from "vue";
 import { absolutePosition } from "../utils/domHandler";
 
 const props = defineProps({
@@ -65,11 +65,44 @@ let clickOutside = (event) => {
     option.value = false;
   }
 };
+
+// 下拉框通过 teleport 挂在 body 上，页面/容器滚动后必须重新跟随触发元素定位
+const reposition = () => {
+  if (!option.value || !overlay.value || !select.value) return;
+  absolutePosition(overlay.value, select.value);
+};
+let tracking = false;
+const startTracking = () => {
+  if (tracking) return;
+  tracking = true;
+  window.addEventListener("scroll", reposition, true);
+  window.addEventListener("resize", reposition);
+};
+const stopTracking = () => {
+  if (!tracking) return;
+  tracking = false;
+  window.removeEventListener("scroll", reposition, true);
+  window.removeEventListener("resize", reposition);
+};
+watch(option, (open) => {
+  if (open) {
+    startTracking();
+    nextTick(() => requestAnimationFrame(reposition));
+  } else {
+    stopTracking();
+  }
+});
 onActivated(() => {
   window.addEventListener("click", clickOutside);
 });
 onDeactivated(() => {
   window.removeEventListener("click", clickOutside);
+  option.value = false;
+  stopTracking();
+});
+onBeforeUnmount(() => {
+  window.removeEventListener("click", clickOutside);
+  stopTracking();
 });
 
 const changeOptionsVisible = () => (option.value = !option.value);

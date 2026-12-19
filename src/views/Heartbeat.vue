@@ -53,6 +53,27 @@ function getCoverUrl(song) {
 }
 function getArtistNames(ar) { return ar?.length ? ar.map(a => a?.name || a).join(' / ') : '' }
 
+// 心动页封面：默认带立体阴影，鼠标移动时跟随光标做按压倾斜（与播放页封面一致）
+const FM_COVER_TILT = 7
+function onFmCoverMove(event) {
+  const el = event.currentTarget
+  const rect = el.getBoundingClientRect()
+  if (!rect.width || !rect.height) return
+  const px = (event.clientX - rect.left) / rect.width - 0.5
+  const py = (event.clientY - rect.top) / rect.height - 0.5
+  el.style.setProperty('--tilt-x', (py * FM_COVER_TILT * 2).toFixed(2) + 'deg')
+  el.style.setProperty('--tilt-y', (px * FM_COVER_TILT * 2).toFixed(2) + 'deg')
+  el.style.setProperty('--tilt-scale', '0.985')
+  el.style.setProperty('--tilt-sx', (-px * 10).toFixed(1) + 'px')
+  el.style.setProperty('--tilt-sy', (8 - py * 10).toFixed(1) + 'px')
+  el.style.setProperty('--tilt-blur', '22px')
+  el.style.setProperty('--tilt-alpha', '0.22')
+}
+function onFmCoverLeave(event) {
+  const el = event.currentTarget
+  ;['--tilt-x', '--tilt-y', '--tilt-scale', '--tilt-sx', '--tilt-sy', '--tilt-blur', '--tilt-alpha'].forEach(k => el.style.removeProperty(k))
+}
+
 // 歌词解析
 const lyricLines = ref([])
 const currentLyricIdx = ref(-1)
@@ -367,7 +388,7 @@ onUnmounted(() => {
       <div class="fm-main">
         <!-- 左：大封面 -->
         <div class="fm-left">
-          <div class="fm-cover">
+          <div class="fm-cover" @mousemove="onFmCoverMove" @mouseleave="onFmCoverLeave">
             <span class="corner c1"></span><span class="corner c2"></span>
             <span class="corner c3"></span><span class="corner c4"></span>
             <Transition name="fm-fade" mode="out-in">
@@ -569,6 +590,11 @@ onUnmounted(() => {
   aspect-ratio: 1 / 1;
   background: rgba(0, 0, 0, 0.04);
   border: 1px solid rgba(0, 0, 0, 0.35);
+  perspective: 1200px;
+  transform: perspective(1200px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) scale(var(--tilt-scale, 1));
+  transform-style: preserve-3d;
+  box-shadow: var(--tilt-sx, 0px) var(--tilt-sy, 10px) var(--tilt-blur, 28px) rgba(0, 0, 0, var(--tilt-alpha, 0.2));
+  transition: transform 0.16s cubic-bezier(0.3, 0.79, 0.55, 0.99), box-shadow 0.16s cubic-bezier(0.3, 0.79, 0.55, 0.99);
   img {
     width: 100%;
     height: 100%;

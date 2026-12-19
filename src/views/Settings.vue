@@ -102,6 +102,11 @@ const updateSourceOptions = [
     { label: 'GitHub 官方', value: 'github' },
     { label: 'GitHub 镜像加速', value: 'githubMirror' },
 ]
+const updateChannel = ref('stable')
+const updateChannelOptions = [
+    { label: '正式版', value: 'stable' },
+    { label: '预览版', value: 'preview' },
+]
 const autoMirror = ref(true)
 const lyricCompletion = ref(false)
 const githubMirror = ref('')
@@ -166,6 +171,9 @@ onActivated(() => {
         updateSource.value = ['official', 'github', 'githubMirror'].includes(settings.other.updateSource)
             ? settings.other.updateSource
             : 'official'
+        updateChannel.value = ['stable', 'preview'].includes(settings.other.updateChannel)
+            ? settings.other.updateChannel
+            : (/preview/i.test(String(appVersion.value || '')) ? 'preview' : 'stable')
         autoMirror.value = settings.other.autoMirror !== false
         githubMirror.value = settings.other.githubMirror || ''
         logToFile.value = settings.other.logToFile === true
@@ -262,6 +270,7 @@ const setAppSettings = async () => {
             updateProxy: updateProxy.value,
             autoUpdate: autoUpdate.value,
             updateSource: updateSource.value,
+            updateChannel: updateChannel.value,
             autoMirror: autoMirror.value,
             githubMirror: githubMirror.value,
             logToFile: logToFile.value,
@@ -1447,6 +1456,13 @@ const testMirrors = async () => {
                             <div class="option-name">更新源</div>
                             <div class="option-operation">
                                 <Selector v-model="updateSource" :options="updateSourceOptions"
+                                    @update:modelValue="setAppSettings()"></Selector>
+                            </div>
+                        </div>
+                        <div class="option" v-if="!isWebClient">
+                            <div class="option-name">更新渠道</div>
+                            <div class="option-operation">
+                                <Selector v-model="updateChannel" :options="updateChannelOptions"
                                     @update:modelValue="setAppSettings()"></Selector>
                             </div>
                         </div>

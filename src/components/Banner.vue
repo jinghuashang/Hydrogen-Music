@@ -1,7 +1,8 @@
 <script setup>
-  import {  ref, onActivated } from 'vue'
+  import {  ref, onActivated, onDeactivated, onBeforeUnmount } from 'vue'
   import { onBeforeRouteLeave } from 'vue-router';
   import { getBanner } from '../api/other';
+  import BannerDetail from './BannerDetail.vue';
   const timer1 = ref(null)
   const timer2 = ref(null)
   const timer3 = ref(null)
@@ -12,11 +13,26 @@
   const bannerTimer1 = ref(false)
   const bannerTimer2 = ref(false)
   const bannerList = ref([{}])
+  const detailOpen = ref(false)
+  const activeBanner = ref(null)
     //获取轮播图，0为pc端轮播图,此处选择的是ipad端
 
     onActivated(() => {
         loadData(3)
         bannerStart()
+    })
+
+    onDeactivated(() => {
+        clearInterval(timer1.value)
+        clearTimeout(timer2.value)
+        clearTimeout(timer3.value)
+        detailOpen.value = false
+    })
+
+    onBeforeUnmount(() => {
+        clearInterval(timer1.value)
+        clearTimeout(timer2.value)
+        clearTimeout(timer3.value)
     })
 
     async function loadData(type) {
@@ -31,6 +47,7 @@
     //banner开始轮播
     function bannerStart() {
         clearInterval(timer1.value)
+        if (detailOpen.value) return
         timer1.value = setInterval(() => {
             nextImg()
         }, 3000);
@@ -91,9 +108,18 @@
         }, 2900);
     }
 
-    //点击banner
+    //点击banner查看推荐内容
     function bannerItem(item, index) {
-        console.log("bannerClick")
+        if (!item) return
+        clearInterval(timer1.value)
+        currentIndex.value = index
+        activeBanner.value = item
+        detailOpen.value = true
+    }
+
+    function closeDetail() {
+        detailOpen.value = false
+        bannerStart()
     }
 </script>
 
@@ -124,6 +150,7 @@
         </div>
         <div class="banner-next" @click="nextBanner()"></div>
       </div>
+      <BannerDetail :open="detailOpen" :banner="activeBanner" @close="closeDetail"></BannerDetail>
   </div>
 </template>
 
@@ -135,6 +162,7 @@
             height: 13.7cqw;
             position: relative;
             overflow: hidden;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.16);
             .img-box{
                 width: 100%;
                 display: flex;

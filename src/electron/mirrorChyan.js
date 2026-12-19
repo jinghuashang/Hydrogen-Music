@@ -2,7 +2,7 @@
  * Mirror酱（MirrorChyan 兼容协议）更新源客户端。
  *
  * 说明：
- * - 官方源走 Mirror酱加速分发，优先 mirror.jinghuashang.cn，连接失败回退官方主站。
+ * - 官方源走自托管镜像加速分发，只访问 mirror.jinghuashang.cn，不使用任何第三方服务。
  * - 内置默认 CDK，用户无需配置；请求签名用于官方镜像服务校验客户端身份。
  * - CDK 只参与签名与查询参数，禁止写入日志、错误消息、配置导出或遥测。
  * - 集成参考：https://github.com/MirrorChyan/docs
@@ -10,7 +10,7 @@
 const crypto = require('crypto')
 const https = require('https')
 
-const MIRROR_HOSTS = ['mirror.jinghuashang.cn', 'mirrorchyan.com']
+const MIRROR_HOSTS = ['mirror.jinghuashang.cn']
 const RESOURCE_ID = 'hydrogen-music'
 
 // 内置默认 CDK（用户侧下载凭证，仅用于官方源请求）。
@@ -193,17 +193,27 @@ async function fetchLatestMirror({
                 const sha = String(data.sha256 || '').trim().toLowerCase()
                 const digest = /^[a-f0-9]{64}$/.test(sha) ? `sha256:${sha}` : ''
                 const url = String(data.url || '').trim()
+                let trustedUrl = false
+                try {
+                    const parsed = new URL(url)
+                    trustedUrl = parsed.protocol === 'https:'
+                        && parsed.port === ''
+                        && !parsed.username
+                        && !parsed.password
+                        && hosts.includes(parsed.hostname)
+                } catch {}
                 return {
                     ok: true,
                     host,
                     channel,
+                    releaseChannel: String(data.channel || '').trim().toLowerCase(),
                     os,
                     arch: archParam,
                     versionName,
                     version,
                     releaseNote: String(data.release_note || ''),
-                    // 只接受 https 下载地址；不合法时交由调用方回退其他更新源
-                    url: /^https:\/\//i.test(url) ? url : '',
+                    // 只接受官方主机上的 https 下载地址；不合法时交由调用方回退其他更新源
+                    url: trustedUrl ? url : '',
                     digest,
                     size: Number(data.filesize) || 0,
                     updateType: String(data.update_type || ''),

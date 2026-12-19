@@ -199,12 +199,20 @@
         <div class="header">
             <div class="header-title-en">{{recTitleEN}}</div>
             <div class="line"></div>
-            <div class="header-refresh" @click="refreshData()" :class="{'refreshing': isRefreshing}">
-              <svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="14" height="14">
-                <path d="M934.4 193.6v225.6c0 8-6.4 14.4-14.4 14.4h-225.6c-8 0-14.4-6.4-14.4-14.4s6.4-14.4 14.4-14.4h177.6c-33.6-100.8-129.6-172.8-241.6-172.8-142.4 0-257.6 115.2-257.6 257.6s115.2 257.6 257.6 257.6c62.4 0 120-22.4 164.8-59.2 6.4-5.6 7.2-15.2 1.6-21.6-5.6-6.4-15.2-7.2-21.6-1.6-38.4 31.2-87.2 50.4-140 50.4-121.6 0-220.8-99.2-220.8-220.8s99.2-220.8 220.8-220.8c92.8 0 173.6 58.4 205.6 140.8v-143.2c0-8 6.4-14.4 14.4-14.4s14.4 6.4 14.4 14.4zM516.8 830.4c-121.6 0-220.8-99.2-220.8-220.8s99.2-220.8 220.8-220.8c62.4 0 120-22.4 164.8-59.2 6.4-5.6 7.2-15.2 1.6-21.6-5.6-6.4-15.2-7.2-21.6-1.6-38.4 31.2-87.2 50.4-140 50.4-142.4 0-257.6 115.2-257.6 257.6s115.2 257.6 257.6 257.6c92.8 0 173.6-58.4 205.6-140.8v143.2c0 8 6.4 14.4 14.4 14.4s14.4-6.4 14.4-14.4v-225.6c0-8-6.4-14.4-14.4-14.4h-225.6c-8 0-14.4 6.4-14.4 14.4s6.4 14.4 14.4 14.4h177.6c-33.6 100.8-129.6 172.8-241.6 172.8z" fill="currentColor"/>
+            <button
+              type="button"
+              class="header-refresh"
+              @click="refreshData()"
+              :class="{'refreshing': isRefreshing}"
+              :disabled="isRefreshing"
+              :aria-label="isRefreshing ? '刷新中' : '刷新'"
+              :title="isRefreshing ? '刷新中' : '刷新'"
+            >
+              <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="14" height="14" aria-hidden="true">
+                <path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M20 4.5V8h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-              <span>刷新</span>
-            </div>
+            </button>
         </div>
         <div class="header-title-cn">{{recTitle}}</div>
     </div>
@@ -249,18 +257,37 @@
                 background-color: rgb(176 176 176);
             }
             .header-refresh{
+                flex: 0 0 auto;
+                width: 20px;
+                height: 20px;
+                margin-left: 10px;
+                padding: 0;
                 display: flex;
-                flex-direction: row;
                 align-items: center;
-                gap: 4px;
-                padding: 4px 10px;
-                font: 10px SourceHanSansCN-Bold;
-                color: rgb(112 112 112);
-                transition: 0.2s;
-                white-space: nowrap;
-                &:hover{
-                    cursor: pointer;
-                    color: black;
+                justify-content: center;
+                border: none;
+                border-radius: 0;
+                background: transparent;
+                color: rgb(72, 72, 72);
+                cursor: pointer;
+                appearance: none;
+                transition: color 0.18s ease, transform 0.18s ease, opacity 0.18s ease;
+                svg{
+                    width: 14px;
+                    height: 14px;
+                    display: block;
+                    transition: transform 0.35s cubic-bezier(0.22, 0.8, 0.24, 1);
+                }
+                &:hover:not(:disabled){
+                    background: transparent;
+                    color: #0a0a0a;
+                    svg{
+                        transform: rotate(90deg);
+                    }
+                }
+                &:focus, &:focus-visible{ outline: none; }
+                &:active:not(:disabled){
+                    transform: scale(0.9);
                 }
                 &.refreshing{
                     opacity: 0.6;
@@ -268,10 +295,6 @@
                     svg{
                         animation: spin 1s linear infinite;
                     }
-                }
-                svg{
-                    width: 12px;
-                    height: 12px;
                 }
             }
             .header-more{
@@ -304,10 +327,12 @@
                 // width: 168px;
                 // height: 168px;
                 overflow: hidden;
-                transition: 0.2s;
+                transition: transform 0.2s ease, box-shadow 0.2s ease;
+                box-shadow: 0 6Px 18Px rgba(0, 0, 0, 0.14);
                 &:hover{
                     cursor: pointer;
-                    box-shadow: 0 0 10Px 1Px rgba(0, 0, 0, 0.1);
+                    transform: translateY(-2Px);
+                    box-shadow: 0 10Px 24Px rgba(0, 0, 0, 0.18);
                 }
                 img{
                     width: 100%;

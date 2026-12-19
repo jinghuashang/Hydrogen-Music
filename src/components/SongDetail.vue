@@ -223,18 +223,26 @@
 
   const close = () => { playerStore.songDetailShow = false }
 
+  const openLibraryPage = (path) => {
+    // 播放页是全屏覆盖层：只改路由而不退出播放页，目标页面会被播放页挡住，
+    // 表现成「点了专辑/歌手没反应」。与 Player.vue 的专辑/歌手入口保持一致。
+    router.push(path)
+    playerStore.widgetState = true
+    playerStore.lyricShow = false
+    playerStore.playlistWidgetShow = false
+    playerStore.forbidLastRouter = true
+    if (playerStore.videoIsPlaying) playerStore.videoIsPlaying = false
+    close()
+  }
+
   const toAlbum = () => {
     if (!albumId.value) return
-    router.push('/mymusic/album/' + albumId.value)
-    playerStore.forbidLastRouter = true
-    close()
+    openLibraryPage('/mymusic/album/' + albumId.value)
   }
 
   const toArtist = (id) => {
     if (!id) return
-    router.push('/mymusic/artist/' + id)
-    playerStore.forbidLastRouter = true
-    close()
+    openLibraryPage('/mymusic/artist/' + id)
   }
 
   const playRelated = (item, index) => {
@@ -439,6 +447,7 @@
       cursor: pointer;
       transition: 0.18s;
       &:hover{ background: rgba(0, 0, 0, 0.86); border-color: rgba(0, 0, 0, 0.86); color: #fff; }
+      &:focus, &:focus-visible{ outline: none; }
     }
     .detail-scroll{
       flex: 1 1 auto;
@@ -464,6 +473,7 @@
       padding: 4Px;
       background: rgba(255, 255, 255, 0.5);
       border: 1Px solid rgba(0, 0, 0, 0.06);
+      box-shadow: 0 6Px 18Px rgba(0, 0, 0, 0.14);
     }
     .info-cover{ width: 100%; height: 100%; object-fit: cover; }
     .info-text{ min-width: 0; display: flex; flex-direction: column; }
@@ -540,7 +550,7 @@
     margin: -6Px;
     padding: 6Px;
   }
-  .album-thumb{ flex: 0 0 auto; width: 48Px; height: 48Px; object-fit: cover; }
+  .album-thumb{ flex: 0 0 auto; width: 48Px; height: 48Px; object-fit: cover; box-shadow: 0 4Px 12Px rgba(0, 0, 0, 0.16); }
   .album-text{ min-width: 0; flex: 1 1 auto; }
 
   .artist-row{
@@ -587,7 +597,7 @@
     transition: 0.18s;
     &:hover{ transform: translateY(-2Px); }
   }
-  .related-cover{ width: 100Px; height: 100Px; object-fit: cover; display: block; }
+  .related-cover{ width: 100Px; height: 100Px; object-fit: cover; display: block; box-shadow: 0 4Px 12Px rgba(0, 0, 0, 0.14); }
   .related-name{
     margin-top: 5Px;
     font-family: SourceHanSansCN-Bold;
@@ -653,7 +663,9 @@
     padding: 4Px 16Px;
     cursor: pointer;
     transition: 0.18s;
+    outline: none;
     &:hover:not(:disabled){ background: rgba(0, 0, 0, 0.86); border-color: rgba(0, 0, 0, 0.86); color: #fff; }
+    &:focus, &:focus-visible{ outline: none; }
     &:disabled{
       border-color: rgba(0, 0, 0, 0.16);
       color: rgba(0, 0, 0, 0.28);
@@ -727,13 +739,16 @@
     align-items: center;
     gap: 4Px;
     border: none;
+    border-radius: 0;
     background: none;
     padding: 0;
     font-size: 10Px;
     color: #9a9a9a;
     cursor: pointer;
     transition: 0.2s;
+    outline: none;
     &:hover{ color: rgba(0, 0, 0, 0.6); }
+    &:focus, &:focus-visible{ outline: none; }
     &.liked{ color: #e04b4b; }
   }
   .comment-loadmore{
@@ -750,7 +765,9 @@
       padding: 5Px 16Px;
       cursor: pointer;
       transition: 0.18s;
+      outline: none;
       &:hover:not(:disabled){ background: rgba(0, 0, 0, 0.86); border-color: rgba(0, 0, 0, 0.86); color: #fff; }
+      &:focus, &:focus-visible{ outline: none; }
       &:disabled{ border-color: rgba(0, 0, 0, 0.16); color: rgba(0, 0, 0, 0.28); cursor: default; }
     }
   }

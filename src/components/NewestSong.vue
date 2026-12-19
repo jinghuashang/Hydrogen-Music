@@ -101,9 +101,12 @@
                     width: 3.45cqw;
                     height: 3.45cqw;
                     margin-right: 1cqw;
+                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
                     img{
+                        display: block;
                         width: 100%;
                         height: 100%;
+                        object-fit: cover;
                     }
                 }
                 .song-other{
