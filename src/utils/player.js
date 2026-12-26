@@ -1,4 +1,5 @@
 import pinia from '../store/pinia'
+import { markRaw } from 'vue'
 import { Howl } from 'howler'
 import dayjs from 'dayjs';
 import { noticeOpen } from './dialog'
@@ -560,7 +561,9 @@ export function play(url, autoplay) {
     }
     lastPlayedUrl = url
     const fadeInTarget = crossfadeMs || (transitionMode === 'fade' ? fadeInMs : 0)
-    const howl = new Howl({
+    // Howl 实例存入 Pinia 会被 Vue 包成 reactive Proxy，
+    // 与本地原始实例做 === 比较会失败，导致 play/load/pause 等事件全部被误判为旧实例。
+    const howl = markRaw(new Howl({
         src: url,
         autoplay: autoplay,
         html5: true,
@@ -593,7 +596,7 @@ export function play(url, autoplay) {
             if (currentMusic.value !== howl) return
             skipUnplayable('歌曲播放失败')
         }
-    })
+    }))
     currentMusic.value = howl
     let fadeInStarted = false
     const startFadeIn = () => {
