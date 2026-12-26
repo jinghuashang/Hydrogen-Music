@@ -72,10 +72,16 @@ request.interceptors.request.use(async function (config) {
       config.params.unblock = true
       config.timeout = 30000
       // 附带歌曲元数据供解灰源匹配（绕过网易云被版权方下架后 API 返回 name:null）
+      // 必须按请求的歌曲 id 取元数据：快速切歌时多个 /song/url/v1 并发，
+      // 取当前播放曲会把这批旧请求都配上新歌的名字/歌手，解灰时就可能播放错歌
       try {
         const list = playerStore.songList
         if (list && list.length) {
-          const song = list[playerStore.currentIndex]
+          const requestId = config.params?.id
+          const matched = requestId != null
+            ? list.find((item) => item && String(item.id) === String(requestId))
+            : null
+          const song = matched || list[playerStore.currentIndex]
           if (song && song.name) {
             config.params.unblock_name = song.name
             if (song.ar && song.ar.length) {

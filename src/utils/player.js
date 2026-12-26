@@ -38,6 +38,11 @@ let transitionDurationSec = 4
 let fadeInMs = 400
 let fadeOutMs = 200
 let lastPlayedUrl = ''
+// 切歌请求代号：快速切歌时只允许最后一次取址/解灰结果创建播放器，
+// 避免旧请求晚回来把界面上的新歌替换成上一首的声音
+let playbackRequestToken = 0
+let pendingFadeCancel = null
+const activeFades = new WeakMap()
 
 // 无缝切歌：提前解析下一首的音源信息（只缓存数据，不创建播放器）
 const prefetchedSongInfo = new Map()
@@ -77,6 +82,11 @@ refreshTransitionSettings()
  */
 function fadeHowl(howl, from, to, durationMs, onDone) {
     if (!howl) { if (onDone) onDone(); return null }
+    // 同一播放实例同时只允许一个音量渐变，避免淡入与暂停淡出互相抢音量
+    const previousCancel = activeFades.get(howl)
+    if (previousCancel) {
+        try { previousCancel() } catch (_) {}
+    }
     if (!durationMs || durationMs <= 0) {
         try { howl.volume(to) } catch (_) {}
         if (onDone) onDone()
@@ -85,18 +95,24 @@ function fadeHowl(howl, from, to, durationMs, onDone) {
     try { howl.volume(from) } catch (_) {}
     const start = performance.now()
     let rafId = null
+    const cancel = () => {
+        if (rafId) cancelAnimationFrame(rafId)
+        rafId = null
+        if (activeFades.get(howl) === cancel) activeFades.delete(howl)
+    }
     const step = () => {
         const progress = Math.min(1, (performance.now() - start) / durationMs)
         try { howl.volume(from + (to - from) * progress) } catch (_) {}
         if (progress >= 1) {
-            rafId = null
+            cancel()
             if (onDone) onDone()
             return
         }
         rafId = requestAnimationFrame(step)
     }
+    activeFades.set(howl, cancel)
     rafId = requestAnimationFrame(step)
-    return () => { if (rafId) cancelAnimationFrame(rafId); rafId = null }
+    return cancel
 }
 
 let desktopLyricProgressTimer = null
@@ -535,15 +551,16 @@ export function play(url, autoplay) {
             let prevVolume = volume.value
             try { prevVolume = previous.volume() || volume.value } catch (_) {}
             fadeHowl(previous, prevVolume, 0, crossfadeMs, () => {
+                if (currentMusic.value === previous) return
                 try { previous.stop(); previous.unload() } catch (_) {}
             })
         } else {
-            previous.unload()
+            try { previous.unload() } catch (_) {}
         }
     }
     lastPlayedUrl = url
     const fadeInTarget = crossfadeMs || (transitionMode === 'fade' ? fadeInMs : 0)
-    currentMusic.value = new Howl({
+    const howl = new Howl({
         src: url,
         autoplay: autoplay,
         html5: true,
@@ -556,6 +573,7 @@ export function play(url, autoplay) {
             withCredentials: true,
         },
         onend: function() {
+            if (currentMusic.value !== howl) return
             clearInterval(musicProgress)
             flushScrobble(true)
             if(playMode.value == 0 && currentIndex.value < songList.value.length - 1) { playNext();return } //顺序播放
@@ -568,23 +586,26 @@ export function play(url, autoplay) {
             } // 单曲循环播放结束时清除歌词动画并重置打卡
         },
         onloaderror: function() {
+            if (currentMusic.value !== howl) return
             skipUnplayable('歌曲加载失败')
         },
         onplayerror: function() {
+            if (currentMusic.value !== howl) return
             skipUnplayable('歌曲播放失败')
         }
     })
+    currentMusic.value = howl
     let fadeInStarted = false
     const startFadeIn = () => {
-        if (fadeInStarted) return
-        if (!currentMusic.value) return
+        if (fadeInStarted || currentMusic.value !== howl) return
         fadeInStarted = true
-        if (fadeInTarget > 0) fadeHowl(currentMusic.value, 0, volume.value, fadeInTarget)
-        else currentMusic.value.volume(volume.value)
+        if (fadeInTarget > 0) fadeHowl(howl, 0, volume.value, fadeInTarget)
+        else howl.volume(volume.value)
     }
 
-    currentMusic.value.once('load', () => {
-        const actual = currentMusic.value.duration()
+    howl.once('load', () => {
+        if (currentMusic.value !== howl) return
+        const actual = howl.duration()
         // 时长校验：解灰/第三方源可能匹配到别的录音，时长明显不符时判为错源并跳过
         const expected = ((songList.value || [])[currentIndex.value]?.dt || 0) / 1000
         if(expected > 30 && actual > 0 && Math.abs(actual - expected) > Math.max(20, expected * 0.15)) {
@@ -594,13 +615,14 @@ export function play(url, autoplay) {
         time.value = Math.floor(actual)
         playFailCount = 0
         if(loadLast) {
-            currentMusic.value.volume(0)
-            currentMusic.value.seek(progress.value)
+            howl.volume(0)
+            howl.seek(progress.value)
             loadLast = false
         }
         playerChangeSong.value = false
     })
-    currentMusic.value.on('play', () => {
+    howl.on('play', () => {
+        if (currentMusic.value !== howl) return
         playFailCount = 0
         markScrobblePlay()
         startFadeIn()
@@ -608,7 +630,8 @@ export function play(url, autoplay) {
         playing.value = true
         windowApi.playOrPauseMusicCheck(playing.value)
     })
-    currentMusic.value.on('pause', () => {
+    howl.on('pause', () => {
+        if (currentMusic.value !== howl) return
         clearInterval(musicProgress)
         markScrobblePause()
         playing.value = false
@@ -617,10 +640,11 @@ export function play(url, autoplay) {
     // 兜底：极少数情况下 play 事件早于监听器注册，播放确认后补一次淡入
     if (autoplay) {
         setTimeout(() => {
-            if (currentMusic.value && !fadeInStarted && currentMusic.value.playing()) startFadeIn()
+            if (currentMusic.value === howl && !fadeInStarted && howl.playing()) startFadeIn()
         }, 200)
     }
-    currentMusic.value.on('stop', () => {
+    howl.on('stop', () => {
+        if (currentMusic.value !== howl) return
         clearInterval(musicProgress)
         markScrobblePause()
         playing.value = false
@@ -767,9 +791,20 @@ export function addSong(id, index, autoplay, isLocal) {
     if(cur.type == 'local') isLocal = true
     else isLocal = false
 
-    const fetchSongUrl = () => getSongUrl(id, index, autoplay, isLocal)
+    const requestToken = ++playbackRequestToken
+    if (pendingFadeCancel) {
+        try { pendingFadeCancel() } catch (_) {}
+        pendingFadeCancel = null
+    }
+    const fetchSongUrl = () => {
+        if (requestToken !== playbackRequestToken) return
+        getSongUrl(id, index, autoplay, isLocal, requestToken)
+    }
     if (transitionMode === 'fade' && currentMusic.value && volume.value != 0) {
-        fadeHowl(currentMusic.value, volume.value, 0, fadeOutMs, fetchSongUrl)
+        pendingFadeCancel = fadeHowl(currentMusic.value, volume.value, 0, fadeOutMs, () => {
+            pendingFadeCancel = null
+            fetchSongUrl()
+        })
     } else {
         if (currentMusic.value && (currentMusic.value.state() == 'loading' || currentMusic.value.state() == 'unloaded')) {
             currentMusic.value.unload()
@@ -977,7 +1012,7 @@ function loadLyric(id, song) {
     playerStore.lyricLoading = true
     const clearLoading = () => { playerStore.lyricLoading = false }
     // 兜底：任何异常都不该让空态一直隐藏
-    setTimeout(clearLoading, 6000)
+    setTimeout(() => { if (token === lyricToken) clearLoading() }, 6000)
     getLyric(id).then(songLiric => {
         if (songLiric?.lrc?.lyric) {
             applyLyric(songLiric)
@@ -1006,9 +1041,9 @@ function loadLyric(id, song) {
 }
 
 /** 主进程 IPC 直连 UNM 兜底：无 URL / 仅试听 / 请求失败时调用 */
-async function tryUnblockFallback(id) {
+async function tryUnblockFallback(id, targetSong) {
     try {
-        const song = (songList.value || [])[currentIndex.value]
+        const song = targetSong || (songList.value || [])[currentIndex.value]
         if (song && song.name) {
             console.log(`[unblock] Trying IPC fallback for: ${song.name} (id=${id})`)
             return await windowApi.unblockSongUrl({
@@ -1044,7 +1079,9 @@ async function probeAudioSize(url) {
 }
 
 /** 处理 /song/url/v1 结果：完整音源直接播放；空 URL / 仅试听则尝试 UNM 兜底 */
-async function playBySongInfo(songInfo, id, autoplay, unblockOn) {
+async function playBySongInfo(songInfo, id, autoplay, unblockOn, song, isCurrentRequest) {
+    const stale = () => typeof isCurrentRequest === 'function' && !isCurrentRequest()
+    if (stale()) return
     const info = songInfo?.data?.[0]
     const isTrial = !!info?.freeTrialInfo
     if (info?.url && !isTrial) {
@@ -1057,7 +1094,8 @@ async function playBySongInfo(songInfo, id, autoplay, unblockOn) {
         return
     }
     if (isTrial) noticeOpen('该歌曲仅可试听 30 秒，正在尝试其他音源', 2)
-    const fallbackUrl = await tryUnblockFallback(id)
+    const fallbackUrl = await tryUnblockFallback(id, song)
+    if (stale()) return
     if (fallbackUrl) {
         if (!isTrial) {
             play(fallbackUrl, autoplay)
@@ -1065,6 +1103,7 @@ async function playBySongInfo(songInfo, id, autoplay, unblockOn) {
         }
         // 试听场景：替代音源若明显偏小（部分源只给十几秒片段），不如保留 30 秒试听
         const fallbackSize = await probeAudioSize(fallbackUrl)
+        if (stale()) return
         if (fallbackSize != null && fallbackSize < 500 * 1024) {
             play(info.url, autoplay)
             setSongLevel(info.level)
@@ -1073,6 +1112,7 @@ async function playBySongInfo(songInfo, id, autoplay, unblockOn) {
         play(fallbackUrl, autoplay)
         return
     }
+    if (stale()) return
     if (isTrial && info.url) {
         // 兜底失败时仍播放试听片段，避免直接跳过
         play(info.url, autoplay)
@@ -1133,7 +1173,10 @@ function takePrefetchedSongInfo(id) {
     return hit.info
 }
 
-export async function getSongUrl(id, index, autoplay, isLocal) {
+export async function getSongUrl(id, index, autoplay, isLocal, requestToken) {
+    const token = requestToken == null ? ++playbackRequestToken : requestToken
+    const isCurrentRequest = () => token === playbackRequestToken
+    if (!isCurrentRequest()) return
     const cur = (songList.value || [])[currentIndex.value]
     // 切歌瞬间先清空歌词：否则新歌取址/取歌词期间会一直显示上一首的歌词，
     // 与已更新的封面/歌名错位（快速连点下一首时尤其明显）。
@@ -1149,22 +1192,28 @@ export async function getSongUrl(id, index, autoplay, isLocal) {
     initScrobble(cur)
     if(cur) windowApi.setWindowTile(cur.name + " - " + (cur.ar?.[0]?.name || ''))
     if(isLocal) {
-        windowApi.getLocalMusicImage(songList.value[currentIndex.value].url).then(base64 => {
+        const localSong = songList.value[currentIndex.value]
+        const localUrl = localSong?.url
+        windowApi.getLocalMusicImage(localUrl).then(base64 => {
+            if (!isCurrentRequest()) return
             localBase64Img.value = base64
             setSongToWindows()
         })
-        play(songList.value[currentIndex.value].url, autoplay)
+        play(localUrl, autoplay)
         // 加载本地歌词（令牌防止快速跳过时后到的结果覆盖当前歌）
         const localToken = ++lyricToken
         playerStore.lyricLoading = true
-        const localLyric = await getLocalLyric(songList.value[currentIndex.value].url)
+        const localLyric = await getLocalLyric(localUrl)
+        if (!isCurrentRequest() || localToken !== lyricToken) return
         if(localLyric) {
             lyric.value = { lrc: { lyric: localLyric } }
         } else {
             lyric.value = null
             lyricsObjArr.value = null
             // 本地文件通常没有内嵌/sidecar 歌词，强制补全一次（内部有去重与 2s 冷却）
-            completeMissingLyric(cur, id, true, localToken).finally(() => { playerStore.lyricLoading = false })
+            completeMissingLyric(cur, id, true, localToken).finally(() => {
+                if (localToken === lyricToken) playerStore.lyricLoading = false
+            })
         }
         if(!lyricShow.value && !widgetState.value) {
             lyricShow.value = true
@@ -1174,21 +1223,25 @@ export async function getSongUrl(id, index, autoplay, isLocal) {
     }
     setSongToWindows()
     const unblockOn = await windowApi.getSettings().then(s => s?.unblock?.enabled !== false).catch(() => true)
+    if (!isCurrentRequest()) return
     // 不再用 check/music 决定分支（VIP 曲同样返回 success，导致拿不到完整 URL 时不会尝试解灰），统一以 URL 结果为准
     const prefetched = takePrefetchedSongInfo(id)
     if (prefetched) {
         // 命中预取：跳过接口往返，直接进入播放器创建，减少切歌等待
-        playBySongInfo(prefetched, id, autoplay, unblockOn)
+        playBySongInfo(prefetched, id, autoplay, unblockOn, cur, isCurrentRequest)
         loadLyric(id, cur)
         return
     }
     getMusicUrl(id, quality.value).then(songInfo => {
-        playBySongInfo(songInfo, id, autoplay, unblockOn)
+        if (!isCurrentRequest()) return
+        playBySongInfo(songInfo, id, autoplay, unblockOn, cur, isCurrentRequest)
     }).catch(async (err) => {
+        if (!isCurrentRequest()) return
         const risk = err?._riskBlocked || err?.code === -460 || err?.response?.data?.code === -460
         if (risk) { pauseForRisk(); return }
         // 请求失败同样尝试 IPC 兜底
-        const fallbackUrl = unblockOn ? await tryUnblockFallback(id) : null
+        const fallbackUrl = unblockOn ? await tryUnblockFallback(id, cur) : null
+        if (!isCurrentRequest()) return
         if (fallbackUrl) play(fallbackUrl, autoplay)
         else skipUnplayable('当前歌曲无法播放')
     })
@@ -1228,13 +1281,15 @@ export function startMusic() {
 export function pauseMusic() {
     clearInterval(musicProgress)
     if(currentMusic.value && playing.value) {
+        const target = currentMusic.value
         if (transitionMode === 'fade' && fadeOutMs > 0) {
-            fadeHowl(currentMusic.value, volume.value, 0, fadeOutMs, () => {
-                currentMusic.value.pause()
+            fadeHowl(target, volume.value, 0, fadeOutMs, () => {
+                if (currentMusic.value !== target) return
+                target.pause()
                 playing.value = false
             })
         } else {
-            currentMusic.value.pause()
+            target.pause()
             playing.value = false
         }
     }
