@@ -1,7 +1,7 @@
 /**
  * 统一版本规则：
  * - 正式版：X.Y.Z            → 标签 vX.Y.Z，显示 vX.Y.Z
- * - 预览版：X.Y.Z-preview.N  → 标签 vX.Y.Z-preview.N，显示 vX.Y.Z Preview N
+ * - 预览版：X.Y.Z-preview.N  → 标签 vX.Y.Z-preview.N，显示构建号补足五位，不改变 SemVer
  * 不再使用 0.2.6b 这类字母小版本。
  */
 const VERSION_RE = /^(\d+)\.(\d+)\.(\d+)(?:-preview\.(\d+))?$/
@@ -25,7 +25,7 @@ function isValidVersion(version) {
 function displayVersion(version) {
     const p = parseVersion(version)
     if (!p) return `v${version}`
-    return p.preview === null ? `v${p.base}` : `v${p.base} Preview ${p.preview}`
+    return p.preview === null ? `v${p.base}` : `v${p.base} Preview ${String(p.preview).padStart(5, '0')}`
 }
 
 function releaseTitle(version) {

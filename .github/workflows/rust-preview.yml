@@ -1,0 +1,142 @@
+name: Rust Preview
+run-name: Rust Preview · ${{ github.ref_name }}
+
+on:
+  push:
+    tags: ['rust-v*-preview.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-preview-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    if: github.event.created && !github.event.deleted
+    runs-on: ubuntu-latest
+    outputs:
+      title: ${{ steps.meta.outputs.title }}
+      base: ${{ steps.meta.outputs.base }}
+      build: ${{ steps.meta.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify Rust branch, release notes and Cargo version
+        id: meta
+        shell: bash
+        run: |
+          git fetch --no-tags origin rust
+          git merge-base --is-ancestor HEAD FETCH_HEAD
+          git rev-parse --verify "refs/tags/${GITHUB_REF_NAME}^{tag}"
+          node scripts/rust-preview.cjs "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+
+  package:
+    needs: version
+    name: Package ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            platform: windows-x64
+          - runner: macos-15
+            platform: macos-arm64
+          - runner: macos-15-intel
+            platform: macos-x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      PACKAGE: hydrogen-music-rust-${{ matrix.platform }}
+      BASE_VERSION: ${{ needs.version.outputs.base }}
+      PREVIEW_BUILD: ${{ needs.version.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test and build native desktop
+        shell: bash
+        working-directory: native
+        run: |
+          cargo test --locked --release -p hydrogen-music --lib -- updates::tests desktop::profile::tests
+          cargo build --locked --release -p hydrogen-music --bin hydrogen-music
+      - name: Package portable Windows executable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path out | Out-Null
+          Copy-Item 'native/target/release/hydrogen-music.exe' "out/$env:PACKAGE.exe"
+          Compress-Archive -Path "out/$env:PACKAGE.exe", 'LICENSE', 'native/hydrogen/assets/*-OFL.txt' -DestinationPath "out/$env:PACKAGE.zip"
+      - name: Bundle and sign macOS app
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          app='Hydrogen Music.app'
+          contents="$app/Contents"
+          mkdir -p "$contents/MacOS" "$contents/Resources" Hydrogen.iconset out
+          cp native/target/release/hydrogen-music "$contents/MacOS/"
+          cp LICENSE native/hydrogen/assets/*-OFL.txt "$contents/Resources/"
+          for size in 16 32 128 256 512; do
+            sips -z "$size" "$size" img/icon.png --out "Hydrogen.iconset/icon_${size}x${size}.png"
+            sips -z "$((size*2))" "$((size*2))" img/icon.png --out "Hydrogen.iconset/icon_${size}x${size}@2x.png"
+          done
+          iconutil -c icns Hydrogen.iconset -o "$contents/Resources/Hydrogen.icns"
+          cat > "$contents/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleIdentifier</key><string>cn.hydrogen.music.rust</string>
+            <key>CFBundleName</key><string>Hydrogen Music</string>
+            <key>CFBundleExecutable</key><string>hydrogen-music</string>
+            <key>CFBundleIconFile</key><string>Hydrogen.icns</string>
+            <key>CFBundleShortVersionString</key><string>${BASE_VERSION}</string>
+            <key>CFBundleVersion</key><string>${PREVIEW_BUILD}</string>
+            <key>NSHighResolutionCapable</key><true/>
+            <key>NSMicrophoneUsageDescription</key><string>使用麦克风录制短片段以识别正在播放的歌曲。</string>
+          </dict></plist>
+          PLIST
+          plutil -lint "$contents/Info.plist"
+          codesign --deep --force --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --keepParent "$app" "out/$PACKAGE.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-${{ matrix.platform }}
+          path: out/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    needs: [version, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: out
+          pattern: rust-*
+          merge-multiple: true
+      - name: Verify all packages and publish one prerelease
+        shell: bash
+        working-directory: out
+        env:
+          TITLE: ${{ needs.version.outputs.title }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=(hydrogen-music-rust-windows-x64.exe hydrogen-music-rust-{windows-x64,macos-arm64,macos-x64}.zip)
+          for file in "${files[@]}"; do
+            test -s "$file"
+            if [[ "$file" == *.zip ]]; then unzip -tq "$file"; fi
+          done
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" SHA256SUMS.txt \
+            --verify-tag --title "$TITLE" --prerelease --latest=false --notes-from-tag

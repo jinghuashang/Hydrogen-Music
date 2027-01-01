@@ -1,0 +1,27 @@
+[workspace]
+members = ["music-core", "music-node", "hydrogen"]
+resolver = "2"
+
+[profile.dev]
+debug = 0
+
+[profile.dev.package.rusty_h264-decoder]
+opt-level = 3
+
+# H.264 的运动补偿、环路滤波和 SIMD 分派不在 decoder 包内。
+[profile.dev.package.rusty_h264-common]
+opt-level = 3
+
+[profile.dev.package.rusty_h264-accel]
+opt-level = 3
+
+# 预览版的字形高斯卷积和逐帧色彩转换走与正式版一致的优化路径。
+[profile.dev.package.image]
+opt-level = 2
+
+[profile.dev.package.hydrogen-music]
+opt-level = 2
+
+[profile.release]
+strip = "symbols"
+lto = "thin"

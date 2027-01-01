@@ -1,0 +1,65 @@
+[package]
+name = "hydrogen-music"
+version = "0.3.0-preview.1"
+edition = "2021"
+publish = false
+default-run = "hydrogen-music"
+
+[features]
+default = ["desktop"]
+screenshot = ["desktop", "eframe/__screenshot"]
+desktop = [
+    "dep:eframe", "dep:egui", "dep:egui_extras", "dep:egui-phosphor", "dep:image",
+    "dep:rfd", "dep:rodio", "dep:cpal", "dep:wasmi", "dep:qrcode",
+    "dep:mp4", "dep:rusty_h264-decoder", "dep:rusty_h264-common",
+    "dep:tray-icon", "dep:global-hotkey", "dep:windows-sys", "dep:raw-window-handle", "dep:keyring",
+    "dep:ttf-parser", "dep:ab_glyph", "dep:semver", "dep:sha2", "dep:wuff", "reqwest/cookies",
+]
+
+[dependencies]
+ab_glyph = { version = "0.2", optional = true }
+music-core = { path = "../music-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream", "multipart"] }
+axum = { version = "0.8", features = ["multipart"] }
+tower-http = { version = "0.6", features = ["fs"] }
+tower = { version = "0.5", features = ["util"] }
+ttf-parser = { version = "0.25", optional = true }
+wuff = { version = "0.2.10", default-features = false, features = ["z"], optional = true }
+semver = { version = "1", optional = true }
+sha2 = { version = "0.10", optional = true }
+tokio-stream = { version = "0.1", features = ["sync"] }
+tempfile = "3"
+directories = "6"
+base64 = "0.22"
+subtle = "2.6"
+lofty = "0.22.4"
+ncm-api-rs = "=0.1.0"
+md-5 = "0.10"
+chrono = "0.4"
+icu_normalizer = { version = "2.4", default-features = false, features = ["compiled_data"] }
+rand = "0.8"
+eframe = { version = "0.33.3", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"], optional = true }
+egui = { version = "0.33.3", optional = true }
+egui_extras = { version = "0.33.3", features = ["image", "http", "file"], optional = true }
+egui-phosphor = { version = "0.11", optional = true }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "ico"], optional = true }
+rfd = { version = "0.15", optional = true }
+rodio = { version = "0.21.1", optional = true }
+cpal = { version = "0.16", optional = true }
+wasmi = { version = "0.46", optional = true }
+qrcode = { version = "0.14", default-features = false, optional = true }
+mp4 = { version = "0.14", optional = true }
+rusty_h264-decoder = { version = "0.17.5", default-features = false, features = ["std", "asm"], optional = true }
+rusty_h264-common = { version = "0.17.5", default-features = false, features = ["std"], optional = true }
+keyring = { version = "3.6", features = ["windows-native", "apple-native", "linux-native"], optional = true }
+
+[target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
+tray-icon = { version = "0.21", optional = true }
+global-hotkey = { version = "0.7", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = { version = "0.6", optional = true }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi"], optional = true }

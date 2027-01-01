@@ -19,6 +19,8 @@ dist-ssr
 node_modules/*
 release/*
 dist/*
+/native/target/
+/native/bin/
 .vscode/*
 !.vscode/extensions.json
 .idea

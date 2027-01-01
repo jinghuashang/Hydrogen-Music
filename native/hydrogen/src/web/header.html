@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hydrogen Music</title><link rel="icon" href="/music/icon.png"><style>
+@font-face{font-family:Han;src:url('/music/font.otf');font-display:swap}
+@font-face{font-family:Gilroy;src:url('/music/gilroy.woff');font-display:swap}
+@font-face{font-family:Geometos;src:url('/music/geometos.woff');font-display:swap}
+@font-face{font-family:Bender;src:url('/music/bender.woff');font-display:swap}
+*{box-sizing:border-box}
+html{background:linear-gradient(#b0d1d9e6 -20%,#b0d1d966 50%,#b0d1d9e6 120%) fixed;min-height:100%;color:#111}
+body{margin:0;padding:0 45px 130px;font:15px/1.5 Han,sans-serif}
+a,button,input{color:inherit;font:inherit;text-decoration:none}
+a,button{cursor:pointer}
+button,input{border:0;border-radius:0;background:none}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:1px solid;outline-offset:3px}
+header,.brand,nav,form,.rule,.pages,.deck,.row,.meta,.detail,.boards,.now{display:flex;align-items:center}
+header{position:relative;min-height:78px;gap:24px}
+.brand{gap:30px;flex-shrink:0}
+.logo{font:28px Gilroy,sans-serif}
+nav{gap:40px;font-size:18px;color:#353535;margin-inline:auto;padding-right:min(19vw,240px)}
+nav a{white-space:nowrap;position:relative}
+nav a:hover,nav a[aria-current]{color:#000}
+nav a[aria-current]::after{content:'';position:absolute;inset:auto 37.5% -1px;height:2px;background:currentColor}
+form{position:relative;height:20px;width:130px;transition:width .3s cubic-bezier(.24,.97,.59,1);background:linear-gradient(black,black) top left,linear-gradient(black,black) top right,linear-gradient(black,black) bottom left,linear-gradient(black,black) bottom right;background-size:4px 4px;background-repeat:no-repeat}
+form:focus-within{width:160px}
+form::before,form::after{content:'';position:absolute;inset:0 auto 0 0;width:8px;border-block:2px solid;pointer-events:none}
+form::after{left:auto;right:0}
+input{padding:0 10px;width:100%;min-width:0;text-align:center;font-size:12px}
+input::placeholder{color:#000;font:12px Geometos}
+input:focus::placeholder{opacity:0}
+input:focus-visible{outline:none}
+form button{position:absolute;right:-24px;font-size:14px;opacity:0}
+form:focus-within button,form button:focus{opacity:1}
+main{max-width:100%}
+.rule{gap:6px;margin:0 0 2px;height:20px}
+.rule b,.breaking{display:block;width:16.6vw;padding:1px 2px;color:#fff;background:#000;font:clamp(7px,.7vw,13px)/1.25 Geometos;white-space:nowrap}
+.rule i,.pages i{height:1px;flex:1;background:#b0b0b0}
+.refresh{width:20px;height:20px;flex:none;margin-left:4px;padding:0;display:grid;place-items:center;color:#484848;transition:color .18s,transform .18s,opacity .18s}
+.refresh svg{transition:transform .35s cubic-bezier(.22,.8,.24,1)}
+.refresh:hover:not([aria-busy]){color:#0a0a0a}
+.refresh:hover:not([aria-busy]) svg{transform:rotate(90deg)}
+.refresh:active:not([aria-busy]){transform:scale(.9)}
+.refresh[aria-busy=true]{opacity:.6;cursor:not-allowed}
+.refresh[aria-busy=true] svg{animation:spin 1s linear infinite}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(22px,2.1vw,48px);line-height:1.2;margin-bottom:13px}
+h2{font-size:22px}
+small,time{font-family:Bender,Han,sans-serif;font-weight:400}
+small,.meta p,.empty p,.row span,.now p{color:#666}
+.pages{font-size:13px;gap:16px;margin:16px 0}
+.pages small{font:9px Geometos}
+.pages a:hover{text-decoration:underline}
+.row{height:44px;display:grid;grid-template-columns:36px minmax(0,1.55fr) minmax(0,1fr) 62px;gap:12px;padding-inline:12px;transition:background .16s}
+.row>*{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.row:hover,.selected{background:#0000000e}
+.row small{text-align:center;font-size:15px}
+.library .row{height:61px}
+.quality{font:10px Bender,Han;overflow:hidden;text-overflow:ellipsis;padding-top:2px}
+.quality b{display:inline-block;font:9px Bender;border:1px solid currentColor;color:#976005;padding:0 2px;margin-right:6px}
+.row strong{display:block;overflow:hidden;text-overflow:ellipsis}
+.row strong{font-weight:400}
+.row time{text-align:right}
+.row.selected small{font-size:0;display:grid;place-items:center}
+.row.selected small::before{content:'';width:14px;height:15px;background:linear-gradient(#111,#111) 0 100% / 2px 7px,linear-gradient(#111,#111) 4px 100% / 2px 15px,linear-gradient(#111,#111) 8px 100% / 2px 11px,linear-gradient(#111,#111) 12px 100% / 2px 6px;background-repeat:no-repeat}
+.detail{gap:18px;margin:16px 0}
+.detail img{width:150px;aspect-ratio:1;object-fit:cover;box-shadow:0 6px 18px #0002}
+.detail p{color:#666;font-size:12px;margin-top:6px}
+.detail a{display:inline-block;font-size:13px;margin-top:16px;border:1px solid #111;padding:3px 14px}
+.detail a:hover{background:#111;color:white}
+.library{display:grid;grid-template-columns:262px minmax(0,1fr);gap:50px}
+.sidebar{padding-top:9px}
+.sidebar h2{border-bottom:1px solid #777;padding:4px 6px;font-size:16px}
+.sidebar .selected{box-shadow:inset 0 0 0 .5px black}
+.sidebar a{width:100%;display:flex;align-items:center;justify-content:space-between;padding:10px 8px;font-size:14px;gap:10px}
+.sidebar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sidebar a:hover{background:#0000000a}
+.now{z-index:4;gap:10px;position:fixed;bottom:35px;left:50%;transform:translateX(-50%);width:min(680px,95vw);height:65px;background:#e1f0f0;padding:9px 16px;border-top:2px solid #222;box-shadow:0 0 15px #0001}
+.now img{width:45px;height:45px;object-fit:cover}
+.now div{width:160px;min-width:0;margin-right:auto}
+.now strong,.now p{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
+.now p{font-size:10px}
+.now>a{font:24px Bender}
+.now>a:hover{transform:scale(.9)}
+audio{height:34px;min-width:120px;flex:1;max-width:320px}
+.lyrics{max-height:160px;overflow:auto;margin-left:auto;flex:1;min-width:0;padding-inline:20px}
+.lyrics p{font-size:15px;padding-block:6px}
+.lyrics p:hover{color:black}
+.deck{align-items:stretch;justify-content:space-between;gap:2vw;padding-top:2.8vw;margin-bottom:40px}
+.banner,.daily,.latest{position:relative;height:13.7vw;min-height:120px}
+.banner{width:35vw}
+.breaking{position:absolute;width:10.2vw;top:-1.4vw;font-size:max(6px,.65vw)}
+.banner img{width:100%;height:100%;object-fit:cover;box-shadow:0 8px 22px #0002}
+.daily{width:27vw;display:flex;align-items:center;justify-content:space-between;padding-inline:2vw 1.5vw;background:#ffffff59;box-shadow:0 8px 22px #0002}
+.daily b{font:3.7vw/1.45 Han;-webkit-text-stroke:1px #111;color:transparent;text-align:center}
+.daily small{display:block;font:.7vw Gilroy;color:black;-webkit-text-stroke:0}
+.daily i{width:3.5vw;height:3.5vw;display:grid;place-items:center;background:repeating-linear-gradient(135deg,transparent 0 2px,#0008 2px 3px);font:2.5vw Han}
+.daily time{font:4.7vw/1.18 Gilroy}
+.latest{width:24.4vw}
+.latest h2{position:absolute;top:-2.8vw;font-size:1.5vw}
+.latest>div{height:100%;overflow:auto;scrollbar-width:none}
+.latest a{display:flex;align-items:center;gap:1vw}
+.latest a+a{border-top:1px solid #222;margin-top:.8vw;padding-top:.8vw}
+.latest img{width:3.45vw;aspect-ratio:1;object-fit:cover}
+.latest span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1.2vw;flex:1}
+.latest small{display:block;font:1vw Han}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3.4vw 2.5vw;margin-bottom:35px}
+.grid img{width:100%;aspect-ratio:1;object-fit:cover;display:block;box-shadow:0 6px 18px #0002;transition:transform .2s,box-shadow .2s}
+.grid a:hover img{transform:translateY(-2px);box-shadow:0 10px 24px #0003}
+.grid strong{font-size:1.5vw;margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.artist img{border-radius:50%}
+.artist{text-align:center}
+.boards{gap:1.4vw;overflow:auto;padding:6px 6px 16px}
+.boards a{flex:none;width:10.5vh;min-width:68px;font-size:12px;text-align:center}
+.boards img{width:100%;aspect-ratio:1;display:block;opacity:.75}
+.boards a:hover img,.boards a[aria-current] img{opacity:1;outline:2px solid black;outline-offset:2px}
+.boards strong,.boards small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.boards strong{margin-top:6px}
+.empty{padding:16vh 0;text-align:center}
+.empty p{margin:10px auto}
+.empty a{display:inline-block;min-width:120px;padding:6px 14px;color:#fff;background:#111}[role=alert]{padding:12px 0;color:#853d30}
+@media(max-width:960px){body{padding-inline:24px}
+nav{padding:0;gap:24px}
+.library{grid-template-columns:190px minmax(0,1fr);gap:22px}
+.rule b{min-width:145px}
+.brand{gap:20px}}
+@media(max-width:740px){body{padding-inline:16px;font-size:14px}
+header{flex-wrap:wrap;gap:14px;padding-block:20px}
+.brand{justify-content:space-between;width:100%;padding-right:20px}
+nav{margin:0;font-size:16px}
+.library{display:block}
+.sidebar{padding-top:0;display:flex;overflow:auto;gap:1em;white-space:nowrap;align-items:center}
+.sidebar a{width:auto;flex-shrink:0}
+.sidebar h2{border:0}
+.row{grid-template-columns:22px minmax(0,1.5fr) minmax(0,1fr) 42px;gap:7px;padding-inline:0}
+.row span{font-size:12px}
+.detail{flex-wrap:wrap}
+.detail img{width:92px}
+.detail>div:not(.lyrics){flex:1}
+.now{bottom:12px;padding-inline:9px;gap:6px}
+.now img{width:36px;height:36px}
+.now div{width:76px}
+.now a{font-size:19px}
+.lyrics{flex-basis:100%;padding:0}
+.deck{flex-wrap:wrap;padding-top:22px;gap:18px}
+.banner,.daily{width:calc(50% - 10px);height:20vw;min-height:88px}
+.latest{width:100%;margin-top:28px;height:140px}
+.latest h2{top:-29px;font-size:16px}
+.latest img{width:36px}
+.latest span{font-size:14px}
+.latest small{font-size:11px}
+.daily b{font-size:5vw}
+.daily small{font-size:1.2vw}
+.daily time{font-size:7vw}
+.daily i{width:6vw;height:6vw}
+.breaking{top:-17px;width:110px;font-size:8px}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 15px}
+.grid strong{font-size:15px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.grid article{min-width:0}
+.grid article>a{display:block}
+.grid article small{display:block;color:#6d6d6d;margin-top:5px;font:clamp(12px,1.2vw,22px) Han}
+.grid article small a:hover{color:#000}
+.grid .artist strong{margin-top:15px}
+.grid [role=alert]{grid-column:1/-1}
+.banner>a:not([hidden]){display:block;height:100%}
+.slides{display:flex;height:20px;align-items:center;gap:5px}
+.slides button{height:20px;width:8%;padding:0}
+.slides button::after{content:'';display:block;border-top:1px solid #0005}
+.slides button[aria-pressed=true]{width:15%}
+.slides button[aria-pressed=true]::after,.slides button:hover::after{border-top:3px solid #111}
+.detail>div:not(.lyrics){min-width:0;flex:1}
+.detail h2,.detail p{overflow-wrap:anywhere}
+.lyrics{max-height:190px;scrollbar-width:none;flex:1.6;padding-inline:0;overscroll-behavior:contain}
+.lyrics p{padding:2px 0}
+.lyrics button{white-space:pre-line;text-align:left;padding:7px 12px;width:100%;background:linear-gradient(#000,#000) left / 0 100% no-repeat;transition:background-size .32s,color .16s}
+.lyrics button:hover{background-color:#0001}
+.lyrics button[aria-current]{color:white;background-size:100% 100%}
+.lyrics small{display:block;font:12px Han;color:inherit}
+.now.ready{border-top:0;gap:14px}
+.now.ready>a[rel]::before{content:'';width:10px;height:10px;border:solid;border-width:1px 1px 0 0;transform:rotate(45deg)}
+.now.ready>a[rel=prev]::before{transform:rotate(225deg)}
+.now .queue-toggle{order:6}
+.now .queue-toggle::before{content:'';width:16px;height:10px;border-block:1.5px solid;box-shadow:inset 0 4px #e1f0f0,inset 0 5.5px #111}
+.now .queue-toggle[aria-expanded=true]::before{transform:rotate(90deg)}
+#queue{position:absolute;bottom:75px;right:0;width:min(310px,94vw);max-height:min(450px,65vh);padding:10px;background:#e1f0f0;box-shadow:0 6px 20px #0002;overflow:auto}
+#queue h2{font:16px Han;padding-bottom:7px;border-bottom:1px solid #0004;margin-bottom:6px}
+#queue a{display:block;font:13px/36px Han;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding-inline:10px}
+#queue a:hover,#queue [aria-current]{background:#0001}
+#queue small{font:11px Han}
+.now.ready div{flex:1;min-width:0}
+.now.ready .show-lyrics{flex-shrink:0;width:45px;height:45px}
+.now.ready img{display:block;width:100%;height:100%}
+.now a[rel],.now button{display:grid;place-items:center;width:26px;height:30px;padding:0;font-size:20px}
+.now [rel=prev]{order:1}
+.now .toggle{order:2}
+.now [rel=next]{order:3}
+.toggle:before{content:'';width:14px;height:16px;clip-path:polygon(0 0,100% 50%,0 100%,0 0,1px 2px,1px calc(100% - 2px),calc(100% - 2px) 50%,1px 2px);background:black}
+.toggle.playing:before{width:10px;clip-path:none;background:none;border-inline:1px solid}
+.now .volume{width:120px;order:4;font:8px Geometos;color:#666;position:relative;top:-5px}
+.now output{color:black;margin-left:4px}
+.now input{display:block;padding:0;margin:0;cursor:pointer;appearance:none;height:7px;border:1px solid black;background:linear-gradient(#111,#111) left / var(--played,0%) 100% no-repeat}
+.now input::-webkit-slider-thumb{appearance:none;width:1px;height:100%;background:transparent}
+.now input::-moz-range-thumb{width:1px;height:100%;background:transparent;border:0}
+.now input:focus-visible{outline:1px solid;outline-offset:2px}
+.now input.seek{position:absolute;top:-2.5px;left:0;height:3px;border:0;background-color:#dfdfdf;transition:height .2s}
+.now input.seek:is(:hover,:focus-visible,:active){height:13px}
+.transport-time{order:5;font:12px Bender;white-space:nowrap}
+.now:not(.ready) :is(.toggle,.volume,.seek,.transport-time){display:none}
+.now.ready audio{display:none}
+@media(min-width:1360px) and (min-height:640px), (display-mode:fullscreen) and (min-width:1180px) and (min-height:640px){body:has(.now.ready){padding-right:calc(26vw + 32px)}
+body:has(.now.ready) nav{padding-right:0}
+.now.ready{inset:95px 12px 60px auto;width:min(42vh,calc(26vw - 24px));height:auto;background:#ffffff59;transform:none;padding:24px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:minmax(0,1fr) auto auto 40px auto;gap:2.5vh 0;justify-items:center;box-shadow:none}
+.now.ready #queue{bottom:0;right:calc(100% + 10px)}
+.now.ready .queue-toggle{position:absolute;right:0;top:0}
+.now.ready .show-lyrics{grid-column:1/-1;width:min(100%,calc(100vh - 482px));height:auto;aspect-ratio:1;outline:1px solid;outline-offset:8px}
+.now.ready div{grid-column:1/-1;width:100%;margin:0}
+.now.ready strong{border-left:5px solid;padding-left:12px;font-size:2.4vh}
+.now.ready p{padding-top:6px}
+.now.ready input.seek{position:static;grid-column:1/-1;grid-row:3;height:1.3vh;border:1px solid}
+.now.ready .transport-time{grid-area:3/1/4/-1;align-self:start;justify-self:start;transform:translateY(-15px)}
+.now.ready :is(.toggle,[rel]){grid-row:4;font-size:3.6vh}
+.now.ready [rel=prev]{grid-column:1}
+.now.ready .toggle{grid-column:2}
+.now.ready [rel=next]{grid-column:3}
+.now.ready .volume{display:flex;flex-wrap:wrap;grid-row:5;grid-column:1/-1;width:100%;justify-content:space-between;font-size:11px}
+.now.ready .volume input{order:-1;height:1.3vh;margin-bottom:3px}}
+@media(max-width:740px){.now.ready{gap:7px}
+.now.ready .show-lyrics{width:36px;height:36px}
+.now.ready .volume{width:16vw}
+.now.ready .queue-toggle{flex-shrink:0}
+.library .row{height:56px}
+.quality{font-size:9px}
+.brand{min-width:0}
+.brand form{max-width:calc(100% - 136px)}
+nav{max-width:100%;gap:min(5vw,24px);overflow:auto;scrollbar-width:none}
+.now.ready .transport-time{display:none}
+.lyrics{flex-basis:100%}
+.detail>div:not(.lyrics){flex-basis:53%}
+.now.ready a[rel],.now.ready button{width:22px}
+.now.ready strong{font-size:12px}
+.now.ready{gap:clamp(3px,1.5vw,7px)}}
+[hidden]{display:none!important}
+</style><script>
+// 媒体时钟和原生控件留在浏览器；列表、筛选、歌词和播放顺序来自 Rust。
+const find = selector => document.querySelector(selector)
+let activeLine, manualUntil = 0
+function follow(audio) {
+    const lyrics = find('.lyrics')
+    if (!lyrics) return
+    const rows = lyrics.children
+    let low = 0, high = rows.length
+    while (low < high) {
+        const mid = (low + high) >>> 1
+        if (Number(rows[mid].firstElementChild?.dataset.ms) <= audio.currentTime * 1000) low = mid + 1
+        else high = mid
+    }
+    const current = rows[low - 1]?.firstElementChild
+    if (current === activeLine && !manualUntil) return
+    activeLine?.removeAttribute('aria-current')
+    activeLine = current
+    if (!current) return
+    current.setAttribute('aria-current', 'true')
+    if (performance.now() < manualUntil) return
+    manualUntil = 0
+    const dy = current.getBoundingClientRect().top - lyrics.getBoundingClientRect().top
+    lyrics.scrollTo({top: lyrics.scrollTop + dy - (lyrics.clientHeight - current.offsetHeight) / 2, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant':'smooth'})
+}
+function attachPlayer() {
+    const player = find('.now'), audio = find('audio')
+    if (!audio) return
+    const toggle = player.querySelector('.toggle'), volume = player.querySelector('.volume input'), seek = player.querySelector('.seek')
+    const time = seconds => `${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(Math.floor(seconds%60)).padStart(2,'0')}`
+    const fill = range => range.style.setProperty('--played', `${range.valueAsNumber / Math.max(1,Number(range.max)) * 100}%`)
+    function sync() {
+        if (Number.isFinite(audio.duration)) seek.max = Math.round(audio.duration*1000)
+        seek.value = Math.round(audio.currentTime*1000)
+        fill(seek)
+        player.querySelector('.transport-time').textContent = time(audio.currentTime)+' / '+time(seek.max/1000)
+        toggle.classList.toggle('playing',!audio.paused)
+        toggle.ariaLabel = toggle.title = audio.paused ? '播放' : '暂停'
+        follow(audio)
+    }
+    toggle.onclick = () => audio.paused ? audio.play().catch(() => {toggle.title='无法播放该音频'}) : audio.pause()
+    seek.oninput = () => { audio.currentTime = seek.valueAsNumber/1000; sync() }
+    const setVolume = () => { audio.volume = volume.valueAsNumber/100; fill(volume); player.querySelector('output').value = volume.value }
+    volume.oninput = () => {
+        setVolume()
+        try { sessionStorage.setItem('hydrogen.volume',volume.value) } catch { /* 隐私窗口仍可调节本次播放 */ }
+    }
+    try { volume.value = sessionStorage.getItem('hydrogen.volume') ?? volume.value } catch { /* 不依赖浏览器存储 */ }
+    setVolume()
+    for (const event of ['timeupdate','loadedmetadata','play','pause','seeked']) audio.addEventListener(event,sync)
+    audio.onended = () => player.querySelector('[rel=next]:not([data-end])')?.click()
+    audio.onerror = () => {
+        toggle.title = '播放失败，点击重试'
+        toggle.ariaLabel = toggle.title
+    }
+    for (const el of player.querySelectorAll('[hidden]:not(#queue)')) el.hidden = false
+    player.querySelector('.show-lyrics').onclick = event => {
+        event.preventDefault()
+        const detail = find('#playing')
+        detail.hidden = false
+        detail.scrollIntoView({block:'nearest'})
+        manualUntil = 0
+        activeLine = null
+        follow(audio)
+    }
+    const queueButton = player.querySelector('.queue-toggle')
+    const setQueue = visible => {
+        const queue = find('#queue')
+        queue.hidden = !visible
+        queueButton.setAttribute('aria-expanded',String(visible))
+        if (visible) {
+            const selected = queue.querySelector('[aria-current]')
+            if (selected) queue.scrollTop = selected.offsetTop - queue.clientHeight/2
+        }
+    }
+    queueButton.onclick = () => setQueue(find('#queue').hidden)
+    document.addEventListener('click',event => {
+        if (!player.isConnected) return
+        if (!event.target.closest('#queue,.queue-toggle') && !find('#queue').hidden) setQueue(false)
+        if (event.target.closest('#playing a') && !event.ctrlKey && !event.metaKey) {
+            event.preventDefault()
+            find('#playing').hidden = true
+            player.querySelector('.show-lyrics').focus({preventScroll:true})
+        }
+    })
+    document.addEventListener('keydown',event => {
+        if (!player.isConnected) return
+        if (event.key==='Escape' && !find('#queue').hidden) {setQueue(false);queueButton.focus();return}
+        if (event.key===' ' && !event.repeat && !event.target.closest('input,button,a,textarea')) {
+            event.preventDefault()
+            toggle.click()
+        }
+    })
+    player.classList.add('ready')
+    sync()
+}
+async function refresh(link) {
+    if (link.getAttribute('aria-busy') === 'true') return
+    const region = link.closest('section[id]:has(.grid)')
+    const target = new URL(link.href)
+    if (region) target.searchParams.set('section',region.id)
+    link.setAttribute('aria-busy','true')
+    link.title = link.ariaLabel = '刷新中'
+    const rule = link.parentElement
+    rule.parentElement.querySelector('.refresh-error')?.remove()
+    try {
+        const response = await fetch(target)
+        if (!response.ok) throw new Error('刷新失败，请重试')
+        const page = new DOMParser().parseFromString(await response.text(),'text/html')
+        const error = page.querySelector('[role=alert]')
+        if (error) throw new Error(error.textContent)
+        if (region) {
+            const grid = page.querySelector('.grid')
+            if (!grid) throw new Error('未收到推荐列表')
+            region.querySelector('.grid').replaceWith(grid)
+        } else {
+            const main = page.querySelector('main')
+            if (!main) throw new Error('未收到歌曲列表')
+            const audio = find('audio')
+            if (audio) {
+                const links = page.querySelector('.now')
+                if (links) {
+                    const queue=links.querySelector('#queue')
+                    queue.hidden=find('#queue').hidden
+                    find('#queue').replaceWith(queue)
+                    for (const old of find('.now').querySelectorAll('[rel]')) old.replaceWith(links.querySelector(`[rel=${old.rel}]`))
+                } else {
+                    audio.pause()
+                    find('.now').remove()
+                }
+            }
+            if (find('#playing')?.hidden && main.querySelector('#playing')) main.querySelector('#playing').hidden = true
+            find('main').replaceWith(main)
+            history.replaceState(null,'',target)
+            if (audio) follow(audio)
+        }
+    } catch (e) {
+        const message=document.createElement('p')
+        message.className='refresh-error'
+        message.setAttribute('role','alert')
+        message.textContent=e.message
+        rule.after(message)
+    } finally {
+        link.removeAttribute('aria-busy')
+        link.title = link.ariaLabel = '刷新'
+    }
+}
+document.addEventListener('DOMContentLoaded', () => {
+    attachPlayer()
+    const banner = find('.banner')
+    if (banner && banner.querySelector('.slides')) {
+        const links = banner.querySelectorAll('a')
+        const buttons = banner.querySelectorAll('button')
+        let current=0
+        function show(i) {
+            links[current].hidden=true
+            buttons[current].setAttribute('aria-pressed','false')
+            current=i
+            links[i].hidden=false
+            buttons[i].setAttribute('aria-pressed','true')
+        }
+        buttons.forEach((button,i)=>button.onclick=()=>show(i))
+        if (!matchMedia('(prefers-reduced-motion:reduce)').matches) setInterval(()=>{
+            if (!document.hidden && !banner.matches(':hover,:focus-within')) show((current+1)%links.length)
+        },3000)
+    }
+    if (find('.deck')) setInterval(() => {
+        if (!document.hidden) for (const link of document.querySelectorAll('section[id] .refresh')) refresh(link)
+    }, 1800000)
+})
+document.addEventListener('wheel', event => { if(event.target.closest('.lyrics')) manualUntil = performance.now()+3000 },{passive:true})
+document.addEventListener('click', event => {
+    const line=event.target.closest('.lyrics button')
+    if (line) {manualUntil=0; find('audio').currentTime = Number(line.dataset.ms)/1000; follow(find('audio')); return}
+    const link=event.target.closest('a.refresh')
+    if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {event.preventDefault();refresh(link)}
+})
+</script></head><body>
