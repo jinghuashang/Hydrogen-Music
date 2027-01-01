@@ -14,7 +14,6 @@ concurrency:
 
 jobs:
   version:
-    if: github.event.created && !github.event.deleted
     runs-on: ubuntu-latest
     outputs:
       title: ${{ steps.meta.outputs.title }}
@@ -43,14 +42,18 @@ jobs:
         include:
           - runner: windows-2025
             platform: windows-x64
-          - runner: macos-latest
+            target: x86_64-pc-windows-msvc
+          - runner: macos-15-intel
             platform: macos-arm64
+            target: aarch64-apple-darwin
           - runner: macos-15-intel
             platform: macos-x64
+            target: x86_64-apple-darwin
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
       PACKAGE: hydrogen-music-rust-${{ matrix.platform }}
+      TARGET: ${{ matrix.target }}
       BASE_VERSION: ${{ needs.version.outputs.base }}
       PREVIEW_BUILD: ${{ needs.version.outputs.build }}
     steps:
@@ -61,14 +64,19 @@ jobs:
         shell: bash
         working-directory: native
         run: |
+          rustup target add "$TARGET"
           cargo test --locked --release -p hydrogen-music --lib -- updates::tests desktop::profile::tests
-          cargo build --locked --release -p hydrogen-music --bin hydrogen-music
+          if [[ "$RUNNER_OS" == "macOS" ]]; then
+            export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
+            export MACOSX_DEPLOYMENT_TARGET=11.0
+          fi
+          cargo build --locked --release --target "$TARGET" -p hydrogen-music --bin hydrogen-music
       - name: Package portable Windows executable
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path out | Out-Null
-          Copy-Item 'native/target/release/hydrogen-music.exe' "out/$env:PACKAGE.exe"
+          Copy-Item "native/target/$env:TARGET/release/hydrogen-music.exe" "out/$env:PACKAGE.exe"
           Compress-Archive -Path "out/$env:PACKAGE.exe", 'LICENSE', 'native/hydrogen/assets/*-OFL.txt' -DestinationPath "out/$env:PACKAGE.zip"
       - name: Bundle and sign macOS app
         if: runner.os == 'macOS'
@@ -77,7 +85,7 @@ jobs:
           app='Hydrogen Music.app'
           contents="$app/Contents"
           mkdir -p "$contents/MacOS" "$contents/Resources" Hydrogen.iconset out
-          cp native/target/release/hydrogen-music "$contents/MacOS/"
+          cp "native/target/$TARGET/release/hydrogen-music" "$contents/MacOS/"
           cp LICENSE native/hydrogen/assets/*-OFL.txt "$contents/Resources/"
           for size in 16 32 128 256 512; do
             sips -z "$size" "$size" img/icon.png --out "Hydrogen.iconset/icon_${size}x${size}.png"
