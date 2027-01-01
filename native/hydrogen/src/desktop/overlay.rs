@@ -1,8 +1,10 @@
 //! 两个独立的原生窗口，共享同一帧播放时钟，不另起歌词计时器。
 use super::*;
+#[cfg(windows)]
+use egui::pos2;
 use egui::{
-    pos2, vec2, Align2, Color32, CursorIcon, FontFamily, FontId, Pos2, Rect, Sense, Ui,
-    ViewportBuilder, ViewportId,
+    vec2, Align2, Color32, CursorIcon, FontFamily, FontId, Pos2, Rect, Sense, Ui, ViewportBuilder,
+    ViewportId,
 };
 use egui_phosphor::regular as icons;
 use serde::{Deserialize, Serialize};

@@ -38,7 +38,7 @@ pub struct Release {
     pub newer: bool,
     pub asset: Option<Asset>,
 }
-fn filename() -> String {
+fn filename(version: &Version) -> String {
     let arch = match std::env::consts::ARCH {
         "x86_64" => "x64",
         "aarch64" => "arm64",
@@ -50,7 +50,7 @@ fn filename() -> String {
         std::env::consts::EXE_SUFFIX
     };
     format!(
-        "hydrogen-music-rust-{}-{arch}{suffix}",
+        "hydrogen-music-rust-{version}-{}-{arch}{suffix}",
         std::env::consts::OS
     )
 }
@@ -98,7 +98,7 @@ fn select(list: &Value, preview: bool) -> Result<Release> {
         })
         .max_by(|a, b| compare(&a.0, &b.0, preview))
         .ok_or("此通道暂无版本")?;
-    let name = filename();
+    let name = filename(&v);
     let url = format!("{REPO}/download/{TAG_PREFIX}{v}/{name}");
     let asset = r["assets"]
         .as_array()
@@ -359,18 +359,26 @@ mod tests {
 
     #[test]
     fn preview_label_is_padded_but_download_links_use_canonical_semver() {
-        let data = serde_json::json!([{
+        let name = filename(&Version::parse("0.3.0-preview.1").unwrap());
+        assert!(name.starts_with("hydrogen-music-rust-0.3.0-preview.1-"));
+        let mut data = serde_json::json!([{
             "tag_name": "rust-v0.3.0-preview.1", "prerelease": true,
             "assets": [{
-                "name": filename(), "size": 1024, "digest": format!("sha256:{}", "ab".repeat(32)),
-                "browser_download_url": format!("{REPO}/download/rust-v0.3.0-preview.1/{}", filename())
+                "name": name, "size": 1024, "digest": format!("sha256:{}", "ab".repeat(32)),
+                "browser_download_url": format!("{REPO}/download/rust-v0.3.0-preview.1/{name}")
             }]
         }]);
         let release = select(&data, true).unwrap();
         assert_eq!(display_version(&release.version), "v0.3.0 Preview 00001");
         assert_eq!(release.page, format!("{REPO}/tag/rust-v0.3.0-preview.1"));
-        assert!(release.asset.is_some());
+        assert_eq!(release.asset.unwrap().name, name);
         assert!(select(&data, false).is_err());
+
+        // 即使下载目录正确，也不能把上个版本的同平台包当成新版。
+        data[0]["tag_name"] = "rust-v0.3.0-preview.2".into();
+        data[0]["assets"][0]["browser_download_url"] =
+            format!("{REPO}/download/rust-v0.3.0-preview.2/{name}").into();
+        assert!(select(&data, true).unwrap().asset.is_none());
         assert_eq!(
             display_version("0.3.0-preview.10057"),
             "v0.3.0 Preview 10057"
@@ -410,9 +418,10 @@ mod tests {
     #[test]
     fn local_update_rechecks_digest_even_if_length_is_unchanged() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join(filename());
+        let name = filename(&Version::parse(env!("CARGO_PKG_VERSION")).unwrap());
+        let path = dir.path().join(&name);
         let asset = Asset {
-            name: filename(),
+            name,
             url: String::new(),
             digest: format!("{:x}", Sha256::digest(b"release")),
             size: 7,
@@ -430,7 +439,7 @@ mod tests {
             {"tag_name":"v0.8.0"},
             {"tag_name":"v0.6.2-android"},
             {"tag_name":"rust-v0.5.1-preview.13","prerelease":true},
-            {"tag_name":"rust-v0.5.0","assets":[{"name":filename()}]}
+            {"tag_name":"rust-v0.5.0","assets":[{"name":filename(&Version::parse("0.5.0").unwrap())}]}
         ]);
         assert_eq!(select(&data, true).unwrap().version, "0.5.1-preview.13");
         let release = select(&data, false).unwrap();

@@ -12,5 +12,6 @@ if (!Number.isSafeInteger(parsed?.preview) || parsed.preview < 1 || process.argv
     throw new Error(`请使用与 Rust 预览版本一致的标签：${tag}（构建号从 1 开始）`)
 }
 console.log(`title=${releaseTitle(version)}`)
+console.log(`prefix=hydrogen-music-rust-${version}`)
 console.log(`base=${parsed.base}`)
 console.log(`build=${parsed.preview}`)

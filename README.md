@@ -16,9 +16,9 @@
 
 | 系统 | 预览包 | 使用方法 |
 | --- | --- | --- |
-| Windows x64 | [便携 ZIP](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.1/hydrogen-music-rust-windows-x64.zip) · [独立 EXE](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.1/hydrogen-music-rust-windows-x64.exe) | 解压后运行，或直接启动 EXE，无需安装。 |
-| macOS · Apple Silicon | [arm64 ZIP](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.1/hydrogen-music-rust-macos-arm64.zip) | 解压后将 `Hydrogen Music.app` 拖到「应用程序」。 |
-| macOS · Intel | [x64 ZIP](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.1/hydrogen-music-rust-macos-x64.zip) | 与 Apple Silicon 版相同，请按处理器选择。 |
+| Windows x64 | [便携 ZIP](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.1/hydrogen-music-rust-0.3.0-preview.1-windows-x64.zip) · [独立 EXE](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.1/hydrogen-music-rust-0.3.0-preview.1-windows-x64.exe) | 解压后运行，或直接启动 EXE，无需安装。 |
+| macOS · Apple Silicon | [arm64 ZIP](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.1/hydrogen-music-rust-0.3.0-preview.1-macos-arm64.zip) | 解压后将 `Hydrogen Music.app` 拖到「应用程序」。 |
+| macOS · Intel | [x64 ZIP](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.1/hydrogen-music-rust-0.3.0-preview.1-macos-x64.zip) | 与 Apple Silicon 版相同，请按处理器选择。 |
 
 这是预览版。Windows 程序没有发布者签名，macOS 包使用本地签名，未经 Apple 公证。若系统阻止打开，请先确认下载来源和校验值，或自行从源码构建。不要关闭系统安全保护。
 
@@ -26,15 +26,17 @@
 
 ```powershell
 # Windows PowerShell
-Get-FileHash .\hydrogen-music-rust-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\hydrogen-music-rust-0.3.0-preview.1-windows-x64.zip -Algorithm SHA256
 ```
 
 ```sh
 # macOS
-shasum -a 256 hydrogen-music-rust-macos-*.zip
+shasum -a 256 hydrogen-music-rust-0.3.0-preview.1-macos-*.zip
 ```
 
 后续版本见 [Rust 预览版列表](https://github.com/jinghuashang/Hydrogen-Music/releases?q=rust-v)。在「设置 → 更新渠道」选择「预览版」后，点「检查更新」。客户端只识别 Rust 标签，按当前系统和架构匹配下载包，并校验文件长度与 SHA-256。已有配置保留原先选择的更新渠道。
+
+**从 Preview 00001 升级**：此版内置更新器只识别不带版本号的旧文件名。下次收到更新提示时，请点「发布页」，按系统和架构手动下载带版本号的新包。无需重新下载当前版本。
 
 ## 第一次使用
 
@@ -108,7 +110,7 @@ cargo run --locked --manifest-path native/Cargo.toml -p hydrogen-music --no-defa
 
 预览版本以 [桌面包清单](native/hydrogen/Cargo.toml) 为准，提交时同步更新 `native/Cargo.lock`。例如 `0.3.0-preview.1` 显示为 `v0.3.0 Preview 00001`。构建号仅在显示时补零。
 
-将提交推至 `rust` 后，在该提交创建带发布说明的附注标签 `rust-v0.3.0-preview.1` 并推送标签。普通分支推送不会发包。Actions 核对分支和版本，分别构建三个平台包，全部成功后连同校验清单发布为 **Pre-release**，不替换正式版 Latest。后续预览请递增构建号，不要移动已发布的标签。
+将提交推至 `rust` 后，在该提交创建带发布说明的附注标签（如 `rust-v0.3.0-preview.1`）并推送。用 `git tag -a --cleanup=verbatim` 保留说明中的 Markdown 标题。普通分支推送不会发包。Actions 核对分支和版本，按 `hydrogen-music-rust-<版本>-<系统>-<架构>` 命名下载包，三个平台全部成功后连同校验清单发布为 **Pre-release**，不替换正式版 Latest。后续预览请递增构建号，不要移动已发布的标签。
 
 ## 许可与致谢
 

@@ -14,9 +14,11 @@ concurrency:
 
 jobs:
   version:
+    if: github.event.created && !github.event.deleted
     runs-on: ubuntu-latest
     outputs:
       title: ${{ steps.meta.outputs.title }}
+      prefix: ${{ steps.meta.outputs.prefix }}
       base: ${{ steps.meta.outputs.base }}
       build: ${{ steps.meta.outputs.build }}
     steps:
@@ -52,7 +54,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
-      PACKAGE: hydrogen-music-rust-${{ matrix.platform }}
+      PACKAGE: ${{ needs.version.outputs.prefix }}-${{ matrix.platform }}
       TARGET: ${{ matrix.target }}
       BASE_VERSION: ${{ needs.version.outputs.base }}
       PREVIEW_BUILD: ${{ needs.version.outputs.build }}
@@ -138,9 +140,10 @@ jobs:
         working-directory: out
         env:
           TITLE: ${{ needs.version.outputs.title }}
+          PREFIX: ${{ needs.version.outputs.prefix }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          files=(hydrogen-music-rust-windows-x64.exe hydrogen-music-rust-{windows-x64,macos-arm64,macos-x64}.zip)
+          files=("$PREFIX-windows-x64.exe" "$PREFIX-"{windows-x64,macos-arm64,macos-x64}.zip)
           for file in "${files[@]}"; do
             test -s "$file"
             if [[ "$file" == *.zip ]]; then unzip -tq "$file"; fi
