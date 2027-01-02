@@ -19,7 +19,9 @@ convert img/icon.png -resize 256x256 "$share/$icon"
 desktop-file-validate "$share/applications/$app.desktop"
 
 # 除 ELF 直接依赖外，窗口后端还会按会话动态加载显示和图形库。
-mkdir -p "$work/debian" "$work/deb/DEBIAN"
+deb="$work/debian/hydrogen-music-rust"
+mkdir -p "$deb/DEBIAN"
+cp -a "$stage/usr" "$deb/"
 cat > "$work/debian/control" <<'EOF'
 Source: hydrogen-music-rust
 Section: sound
@@ -30,9 +32,8 @@ Package: hydrogen-music-rust
 Architecture: amd64
 Description: Hydrogen Music native desktop player
 EOF
-deps=$(cd "$work" && dpkg-shlibdeps -O -e"$bin")
-cp -a "$stage/usr" "$work/deb/"
-cat > "$work/deb/DEBIAN/control" <<EOF
+deps=$(cd "$work" && dpkg-shlibdeps -O -edebian/hydrogen-music-rust/usr/bin/hydrogen-music)
+cat > "$deb/DEBIAN/control" <<EOF
 Package: hydrogen-music-rust
 Version: $version
 Architecture: amd64
@@ -43,7 +44,7 @@ Depends: ${deps#shlibs:Depends=}, libgl1, libegl1, libx11-6, libxi6, libxcursor1
 Recommends: xdg-desktop-portal, xdg-utils
 Description: Hydrogen Music native desktop player
 EOF
-dpkg-deb --root-owner-group --build "$work/deb" "$out.deb"
+dpkg-deb --root-owner-group --build "$deb" "$out.deb"
 dpkg-deb --info "$out.deb"
 mkdir "$work/deb-check"
 dpkg-deb -x "$out.deb" "$work/deb-check"

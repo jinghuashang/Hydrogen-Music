@@ -39,7 +39,7 @@ shasum -a 256 Hydrogen.Music-0.3.0-preview.2-arm64.dmg
 sha256sum --check --ignore-missing SHA256SUMS.txt
 ```
 
-**Linux 安装**：以下命令三选一。程序面向带 ALSA 和图形桌面的 x86_64 系统，基于 Ubuntu 24.04 构建；较旧的 glibc 可能不兼容。安装后从应用菜单或 `hydrogen-music` 启动。
+**Linux 安装**：以下命令三选一。程序面向带 ALSA 和图形桌面的 x86_64 系统，基于 Ubuntu 24.04 构建，需 glibc 2.39 或更高版本。DEB / RPM 安装后从应用菜单或 `hydrogen-music` 启动。
 
 ```sh
 # Ubuntu / Debian

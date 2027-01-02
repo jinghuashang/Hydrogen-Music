@@ -115,15 +115,22 @@ jobs:
         shell: pwsh
         run: |
           ./native/packaging/windows.ps1 -Version $env:VERSION -OutputDir out -WorkDir "$env:RUNNER_TEMP/packages"
-          $install = "$env:RUNNER_TEMP/Installed Music"
-          $setup = "out/Hydrogen.Music.Setup.$env:VERSION.exe"
+          # NSIS 会直接删除 /D= 路径中的正斜杠，必须传入 Windows 原生路径。
+          $install = Join-Path $env:RUNNER_TEMP 'Installed Music'
+          $setup = Resolve-Path "out/Hydrogen.Music.Setup.$env:VERSION.exe"
           $p = Start-Process $setup -ArgumentList "/S /D=$install" -Wait -PassThru
-          $exe = "$install/Hydrogen Music Rust.exe"
-          if ($p.ExitCode -ne 0 -or (Get-FileHash $exe).Hash -ne (Get-FileHash "out/Hydrogen.Music.$env:VERSION.exe").Hash) {
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\HydrogenMusicRust'
+          $record = Get-ItemProperty -LiteralPath $key
+          if ($p.ExitCode -ne 0 -or $record.InstallLocation -ne $install -or $record.DisplayVersion -ne $env:VERSION) {
+            throw "Unexpected installation: $($record.InstallLocation), version $($record.DisplayVersion)"
+          }
+          $exe = Join-Path $install 'Hydrogen Music Rust.exe'
+          if ((Get-FileHash $exe).Hash -ne (Get-FileHash "out/Hydrogen.Music.$env:VERSION.exe").Hash) {
             throw 'Installed program differs from standalone binary'
           }
-          $p = Start-Process "$install/Uninstall Hydrogen Music Rust.exe" -ArgumentList '/S' -Wait -PassThru
-          if ($p.ExitCode -ne 0 -or (Test-Path $exe)) { throw 'Uninstall failed' }
+          $uninstall = Join-Path $install 'Uninstall Hydrogen Music Rust.exe'
+          $p = Start-Process $uninstall -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or (Test-Path $exe) -or (Test-Path $key)) { throw 'Uninstall failed' }
       - name: Build and verify DEB, RPM and AppImage
         if: runner.os == 'Linux'
         run: |
