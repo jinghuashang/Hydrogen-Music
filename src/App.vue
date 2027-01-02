@@ -128,17 +128,7 @@
     playerStore.fullPlayerOpenSource = null
   }
 
-  windowApi.checkUpdate((event, version) => {
-    otherStore.toUpdate = true
-    otherStore.newVersion = version.version
-    otherStore.updateIsWindows = version.isWindows
-    otherStore.releaseBody = version.releaseBody || ''
-    // 下载由主进程发起（渲染层不接触 URL/摘要），这里只同步状态
-    if (version.isWindows) {
-      otherStore.autoUpdateStatus = 'downloading'
-      otherStore.autoUpdateProgress = 0
-    }
-  })
+  windowApi.checkUpdate((event, notice) => otherStore.showUpdate(notice, true))
 
   windowApi.onAutoUpdateStatus((event, data) => {
     if (data.status === 'downloading') {

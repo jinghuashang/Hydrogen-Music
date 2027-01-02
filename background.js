@@ -11,7 +11,9 @@ const { applyTaskbarLyric, setTaskbarStyle, styleFromSettings } = require('./src
 const DesktopLyric = require('./src/desktopLyric/desktopLyricManager')
 const {
     checkUpdate,
+    isGithubReleaseUrl,
     normalizeUpdateSource,
+    resolveUpdateChannel,
     verifyFileDigest,
 } = require('./src/electron/updateChecker')
 
@@ -264,20 +266,27 @@ const createWindow = () => {
         }
     })
     ipcMain.handle('install-update', async () => {
-        if (!pendingUpdate || !pendingUpdate.savePath) return 'not-ready'
+        const update = pendingUpdate
+        if (!update?.savePath) return 'not-ready'
         // 安装前重新校验磁盘文件，避免下载完成到点击安装之间被替换（TOCTOU）
         try {
-            const valid = await verifyFileDigest(pendingUpdate.savePath, pendingUpdate.digest)
+            const valid = await verifyFileDigest(update.savePath, update.digest, update.size)
+            if (update !== pendingUpdate) return 'not-ready'
             if (!valid) {
-                try { fs.unlinkSync(pendingUpdate.savePath) } catch (e) {}
+                try { fs.unlinkSync(update.savePath) } catch (e) {}
                 pendingUpdate = null
                 return 'failed'
             }
         } catch {
             return 'failed'
         }
-        const { shell } = require('electron')
-        const err = await shell.openPath(pendingUpdate.savePath)
+        // Rust 独立版不是安装器，不启动可执行文件，也不退出当前客户端。
+        if (update.action === 'portable') {
+            shell.showItemInFolder(update.savePath)
+            return 'shown'
+        }
+        if (update.action !== 'install') return 'not-ready'
+        const err = await shell.openPath(update.savePath)
         if (err) {
             // 保留 savePath 以便重试时直接重新校验+安装（start-update-download 会返回 ready）
             return 'failed'
@@ -288,39 +297,7 @@ const createWindow = () => {
     ipcMain.on('cancel-auto-download-update', () => {
         if (autoUpdateCancelFn) autoUpdateCancelFn()
     })
-    ipcMain.handle('manual-check-update', async () => {
-        const currentVersion = require('./package.json').version
-        const settings = settingsStore.get('settings') || {}
-        const source = normalizeUpdateSource(settings?.other?.updateSource)
-        const channel = settings?.other?.updateChannel || ''
-        try {
-            const result = await checkUpdate({
-                currentVersion,
-                source,
-                channel,
-                platform: process.platform,
-                arch: process.arch,
-            })
-            if (!result?.hasUpdate || !result.pending) {
-                if (result?.error) console.warn(`[update] manual check: ${result.error}`)
-                else console.log(`[update] manual check: current=${currentVersion} source=${source} -> no update`)
-                return { hasUpdate: false, ...(result?.error ? { error: result.error } : {}) }
-            }
-            // 主进程持有下载地址与摘要；渲染层只能触发下载/安装，不能指定 URL
-            pendingUpdate = { ...result.pending }
-            console.log(`[update] manual check: current=${currentVersion} latest=${result.version} source=${result.sourceUsed} -> update available`)
-            return {
-                hasUpdate: true,
-                version: result.version,
-                digest: result.pending.digest,
-                isWindows: process.platform === 'win32',
-                releaseBody: result.releaseBody || '',
-                source: result.sourceUsed || source,
-            }
-        } catch (e) {
-            return { hasUpdate: false, error: '检查更新失败' }
-        }
-    })
+    ipcMain.handle('manual-check-update', () => checkForUpdate(win, false))
     // 桌面音频源捕获（用于听歌识曲-系统音频模式）
     const { ipcMain: mainIpc, desktopCapturer } = require('electron')
     mainIpc.handle('get-desktop-sources', async () => {
@@ -358,45 +335,47 @@ const createWindow = () => {
     DesktopLyric.init(win)
 }
 
-async function checkForUpdate(win) {
+let checkSequence = 0
+async function checkForUpdate(win, automatic = true) {
+    const settings = settingsStore.get('settings')?.other || {}
+    if (automatic && settings.autoUpdate === false) return
+    if (downloadInFlight) return { hasUpdate: false, error: '正在下载更新' }
+    const seq = ++checkSequence
     const currentVersion = require('./package.json').version
-    const settings = settingsStore.get('settings')
-    const autoUpdate = settings?.other?.autoUpdate !== false
-
-    // 如果禁用自动更新，直接返回
-    if (!autoUpdate) {
-        console.log('[update] Auto update disabled')
-        return
-    }
-
+    const source = normalizeUpdateSource(settings.updateSource)
+    const channel = resolveUpdateChannel(settings.updateChannel, currentVersion)
     try {
-        const source = normalizeUpdateSource(settings?.other?.updateSource)
-        const channel = settings?.other?.updateChannel || ''
-        const result = await checkUpdate({
-            currentVersion,
-            source,
-            channel,
-            platform: process.platform,
-            arch: process.arch,
-        })
-        if (!result?.hasUpdate || !result.pending) {
-            if (result?.error) console.warn(`[update] auto check: ${result.error}`)
-            else console.log(`[update] auto check: current=${currentVersion} source=${source} -> no update`)
-            return
+        const result = await checkUpdate({ currentVersion, source, channel })
+        const latest = settingsStore.get('settings')?.other || {}
+        if (seq !== checkSequence || downloadInFlight || (automatic && latest.autoUpdate === false)
+            || channel !== resolveUpdateChannel(latest.updateChannel, currentVersion)
+            || source !== normalizeUpdateSource(latest.updateSource)) {
+            return { hasUpdate: false, error: '更新设置已变化，请重新检查' }
         }
-        console.log(`[update] auto check: current=${currentVersion} latest=${result.version} source=${result.sourceUsed} -> update available`)
-        pendingUpdate = { ...result.pending }
-        win.webContents.send('check-update', {
+        if (!result.hasUpdate) {
+            pendingUpdate = null
+            if (result.error) console.warn(`[update] ${result.error}`)
+            return result
+        }
+        // 只有主进程保存下载地址、摘要和文件路径。
+        pendingUpdate = result.pending
+        const notice = {
+            hasUpdate: true,
             version: result.version,
-            digest: result.pending.digest,
-            isWindows: process.platform === 'win32',
-            releaseBody: result.releaseBody || '',
-            source: result.sourceUsed || source,
-        })
-        // 下载由主进程发起（渲染层不接触 URL/摘要）
-        if (process.platform === 'win32') startUpdateDownload(win)
-    } catch (e) {
-        console.warn('[update] auto check failed:', e && e.message)
+            versionDisplay: result.versionDisplay,
+            action: pendingUpdate.action,
+            isRust: pendingUpdate.isRust === true,
+            releaseBody: result.releaseBody,
+            source: result.sourceUsed,
+        }
+        if (automatic) {
+            win.webContents.send('check-update', notice)
+            if (notice.action === 'install') startUpdateDownload(win)
+        }
+        return notice
+    } catch {
+        console.warn('[update] 检查更新失败')
+        return { hasUpdate: false, error: '检查更新失败' }
     }
 }
 
@@ -406,7 +385,7 @@ let pendingUpdate = null
 let downloadInFlight = false
 
 async function startUpdateDownload(win) {
-    if (!pendingUpdate) return 'not-ready'
+    if (!pendingUpdate || pendingUpdate.action === 'page') return 'not-ready'
     if (pendingUpdate.savePath) return 'ready'
     if (downloadInFlight) return 'started'
     downloadInFlight = true
@@ -436,7 +415,7 @@ async function startUpdateDownload(win) {
         }
         autoUpdateCancelFn = null
         if (cancelled) { downloadInFlight = false; return 'cancelled' }
-        autoDownloadAndInstall(win, url, pendingUpdate.digest)
+        autoDownloadAndInstall(win, url, pendingUpdate)
         return 'started'
     } catch (e) {
         autoUpdateCancelFn = null
@@ -445,17 +424,15 @@ async function startUpdateDownload(win) {
         return 'failed'
     }
 }
-function autoDownloadAndInstall(win, url, expectedDigest = '') {
+function autoDownloadAndInstall(win, url, update) {
     const https = require('https')
-    const fs = require('fs')
-    const os = require('os')
-
-    const tempDir = os.tmpdir()
-    const fallbackName = process.platform === 'win32'
-        ? `Hydrogen.Music.Setup.${String(pendingUpdate?.version || 'update').replace(/-preview\./i, '-preview.')}.exe`
-        : `Hydrogen.Music.${String(pendingUpdate?.version || 'update')}`
-    const rawName = (url.split('/').pop() || '').split('?')[0] || fallbackName
-    const fileName = (process.platform === 'win32' && !/\.exe$/i.test(rawName)) ? fallbackName : (rawName || fallbackName)
+    const { pipeline, Transform } = require('node:stream')
+    const portable = update.action === 'portable'
+    const maxBytes = update.size ?? 400 * 1024 * 1024
+    const tempDir = portable ? path.join(app.getPath('userData'), 'updates', update.version) : require('os').tmpdir()
+    if (portable) fs.mkdirSync(tempDir, { recursive: true })
+    // 文件名取自校验过的发布地址，不从镜像或重定向响应推断运行方式。
+    const fileName = portable ? path.basename(new URL(update.remoteUrl).pathname) : `Hydrogen.Music.Setup.${update.version}.exe`
     const savePath = path.join(tempDir, fileName)
 
     let currentReq = null
@@ -482,7 +459,6 @@ function autoDownloadAndInstall(win, url, expectedDigest = '') {
         downloadInFlight = false
         try { if (currentReq) currentReq.destroy(new Error('cancelled')) } catch (e) {}
         try { fs.unlinkSync(savePath + '.part') } catch (e) {}
-        try { fs.unlinkSync(savePath) } catch (e) {}
         win.setProgressBar(-1)
         win.webContents.send('auto-update-status', { status: 'failed', error: '已取消下载' })
     }
@@ -496,7 +472,7 @@ function autoDownloadAndInstall(win, url, expectedDigest = '') {
     const existingSize = () => {
         try {
             const st = fs.statSync(partPath)
-            return st.isFile() ? st.size : 0
+            return st.isFile() && st.size < maxBytes ? st.size : 0
         } catch {
             return 0
         }
@@ -504,13 +480,12 @@ function autoDownloadAndInstall(win, url, expectedDigest = '') {
 
     const finish = async () => {
         win.setProgressBar(-1)
-        if (expectedDigest) {
-            const valid = await verifyFileDigest(partPath, expectedDigest)
-            if (!valid) {
-                try { fs.unlinkSync(partPath) } catch (e) {}
-                fail('安装包校验失败，已取消安装')
-                return
-            }
+        const valid = await verifyFileDigest(partPath, update.digest, update.size)
+        if (cancelled) return
+        if (!valid) {
+            try { fs.unlinkSync(partPath) } catch (e) {}
+            fail('更新包校验失败')
+            return
         }
         try {
             fs.renameSync(partPath, savePath)
@@ -520,8 +495,8 @@ function autoDownloadAndInstall(win, url, expectedDigest = '') {
         }
         autoUpdateCancelFn = null
         downloadInFlight = false
-        pendingUpdate = { ...(pendingUpdate || {}), savePath }
-        win.webContents.send('auto-update-status', { status: 'ready', version: pendingUpdate.version || '' })
+        update.savePath = savePath
+        win.webContents.send('auto-update-status', { status: 'ready', version: update.version })
     }
 
     const attempt = (target, redirects, attemptIndex) => {
@@ -533,14 +508,18 @@ function autoDownloadAndInstall(win, url, expectedDigest = '') {
         }
         const offset = existingSize()
         const headers = offset > 0 ? { Range: `bytes=${offset}-` } : {}
+        let responded = false
         const req = https.get(target, { headers, agent }, (res) => {
+            responded = true
+            if (cancelled) return res.destroy()
             if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
                 res.resume()
-                if (!/^https:\/\//i.test(String(res.headers.location))) {
-                    fail('下载重定向协议不受支持')
-                    return
+                let next
+                try { next = new URL(res.headers.location, target) } catch { return fail('下载重定向地址无效') }
+                if (next.protocol !== 'https:' || (portable && !isGithubReleaseUrl(next))) {
+                    return fail('下载重定向地址不可信')
                 }
-                attempt(res.headers.location, redirects - 1, attemptIndex)
+                attempt(next.href, redirects - 1, attemptIndex)
                 return
             }
             // 206 = 续传成功；200 = 服务端不支持 Range，从头写
@@ -551,66 +530,54 @@ function autoDownloadAndInstall(win, url, expectedDigest = '') {
                 return
             }
             const resumed = res.statusCode === 206
-            let startOffset = 0
-            let total = 0
-            if (resumed) {
-                const cr = String(res.headers['content-range'] || '')
-                const m = cr.match(/bytes (\d+)-(\d+)\/(\d+)/)
-                if (m) {
-                    startOffset = Number(m[1])
-                    total = Number(m[3])
-                }
-            } else {
-                total = parseInt(res.headers['content-length'], 10) || 0
+            const range = resumed && /^bytes (\d+)-(\d+)\/(\d+)$/.exec(res.headers['content-range'])
+            if (resumed && (!range || Number(range[1]) !== offset || Number(range[2]) < offset || Number(range[2]) >= Number(range[3]))) {
+                res.destroy()
+                return fail('下载续传位置不匹配')
             }
-            const MAX_UPDATE_BYTES = 400 * 1024 * 1024
-            if (total > MAX_UPDATE_BYTES) {
-                res.resume()
-                fail('安装包超出大小限制')
-                return
+            const declared = resumed ? Number(range[3]) : Number(res.headers['content-length'])
+            if (declared > maxBytes || (update.size && Number.isFinite(declared) && declared !== update.size)) {
+                res.destroy()
+                return fail('更新包大小不符合发布清单')
             }
-            let downloaded = startOffset
-            const file = fs.createWriteStream(partPath, { flags: resumed ? 'a' : 'w' })
-            file.on('error', () => {
-                try { fs.unlinkSync(partPath) } catch (e) {}
-                fail('写入文件失败')
-            })
-            res.on('data', (chunk) => {
-                downloaded += chunk.length
-                if (total > 0) {
-                    const progress = Math.round(downloaded / total * 100)
-                    win.webContents.send('auto-update-status', {
-                        status: 'downloading',
-                        progress,
-                        totalSize: formatSize(total),
-                        downloadedSize: formatSize(downloaded),
-                    })
-                    win.setProgressBar(progress / 100)
-                }
-            })
-            res.on('error', () => {
-                file.close(() => {
-                    if (cancelled) return
-                    if (attemptIndex < maxAttempts) attempt(target, redirects, attemptIndex + 1)
-                    else fail('下载中断')
-                })
-            })
-            res.pipe(file)
-            file.on('finish', () => {
-                file.close(() => {
-                    if (cancelled) return
-                    if (total > 0 && downloaded < total) {
-                        if (attemptIndex < maxAttempts) return attempt(target, redirects, attemptIndex + 1)
-                        fail('下载不完整')
-                        return
+            const total = update.size || declared || 0
+            let downloaded = resumed ? offset : 0
+            const tooLarge = new Error('更新包超出大小限制')
+            const progress = new Transform({
+                transform(chunk, encoding, done) {
+                    downloaded += chunk.length
+                    // 分块传输可能没有 Content-Length，必须在落盘前限制实际字节数。
+                    if (downloaded > maxBytes) return done(tooLarge)
+                    if (total > 0) {
+                        const percent = Math.round(downloaded / total * 100)
+                        win.webContents.send('auto-update-status', {
+                            status: 'downloading', progress: percent,
+                            totalSize: formatSize(total), downloadedSize: formatSize(downloaded),
+                        })
+                        win.setProgressBar(percent / 100)
                     }
-                    finish().catch(() => fail('安装包校验失败，已取消安装'))
-                })
+                    done(null, chunk)
+                },
+            })
+            const file = fs.createWriteStream(partPath, { flags: resumed ? 'a' : 'w' })
+            pipeline(res, progress, file, error => {
+                if (cancelled) return
+                if (error === tooLarge) {
+                    try { fs.unlinkSync(partPath) } catch (e) {}
+                    return fail(error.message)
+                }
+                if (error && (error.path === partPath || error.syscall === 'write')) return fail('写入文件失败')
+                if (error || downloaded < total) {
+                    if (attemptIndex < maxAttempts) return attempt(target, redirects, attemptIndex + 1)
+                    return fail(error ? '下载中断' : '下载不完整')
+                }
+                finish().catch(() => fail('更新包校验失败'))
             })
         })
         currentReq = req
         req.on('error', () => {
-            if (cancelled) return
+            // 响应到达后由 pipeline 统一处理传输中断，避免同一片段被重试两次。
+            if (cancelled || responded) return
             if (attemptIndex < maxAttempts) attempt(target, redirects, attemptIndex + 1)
             else fail('网络连接失败')
         })

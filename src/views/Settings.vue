@@ -134,13 +134,13 @@ if (isLogin()) {
         userLevel.value = result.data
     })
 }
-onMounted(async () => {
-    appVersion.value = await windowApi.getAppVersion()
+onMounted(() => {
     loadDesktopLyricState()
 })
 onActivated(() => {
     loadDesktopLyricState()
-    windowApi.getSettings().then(settings => {
+    Promise.all([windowApi.getSettings(), appVersion.value || windowApi.getAppVersion()]).then(([settings, version]) => {
+        appVersion.value = version
         if (!settings) return
         musicLevel.value = settings.music.level
         searchResultLimit.value = settings.music.searchResultLimit || 10
@@ -679,11 +679,7 @@ const checkForUpdate = async () => {
     try {
         const result = await windowApi.manualCheckUpdate()
         if (result.hasUpdate) {
-            otherStore.toUpdate = true
-            otherStore.newVersion = result.version
-            otherStore.updateDownloadUrl = result.downloadUrl
-            otherStore.updateIsWindows = result.isWindows
-            otherStore.releaseBody = result.releaseBody || ''
+            otherStore.showUpdate(result)
         } else {
             noticeOpen(result.error || '当前已是最新版本', 2)
         }

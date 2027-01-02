@@ -122,6 +122,8 @@ Hydrogen Music 包含 **Electron 桌面端**、**Flutter Android 端** 与 **Web
 - **Windows**：NSIS 安装包（`.exe`）、便携版（`.exe`）或压缩包（`.zip`）
 - **macOS**：`.dmg` 或 `.zip`（Apple Silicon / Intel）
 
+从 **v0.2.13** 起，在设置中切换到「预览版」渠道并检查更新，即可体验 [Rust 原生客户端](https://github.com/jinghuashang/Hydrogen-Music/tree/rust)。选择「下载独立版」，校验完成后点「打开目录」，手动运行 Windows 绿色版或解压 macOS 应用。独立版不会覆盖现有客户端，首次使用需重新登录。需要安装包或当前平台没有可校验的独立版时，可点「查看发布页」。正式版渠道不会推送 Rust 预览版。
+
 ### 📱 Android 客户端（Flutter）
 
 Android 客户端基于 **Flutter**，使用纯 Dart 直连网易云接口，无需内置 Node 运行时或外部网关。

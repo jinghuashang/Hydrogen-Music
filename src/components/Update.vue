@@ -15,11 +15,15 @@
   const totalSize = computed(() => otherStore.autoUpdateTotalSize)
   const downloadedSize = computed(() => otherStore.autoUpdateDownloadedSize)
 
-  // 版本显示：0.2.6 → v0.2.6；0.2.6-preview.10041 → v0.2.6 Preview 10041
-  const versionLabel = computed(() => {
-    const v = String(otherStore.newVersion || '')
-    const m = v.match(/^(\d+\.\d+\.\d+)-preview\.(\d+)$/)
-    return m ? `v${m[1]} Preview ${m[2]}` : `v${v}`
+  const isPortable = computed(() => otherStore.updateAction === 'portable')
+  const isRustPage = computed(() => otherStore.isRustUpdate && otherStore.updateAction === 'page')
+  const buttonText = computed(() => {
+    if (isRustPage.value) return '查看发布页'
+    if (isAutoDownloading.value) return '下载中...'
+    if (isInstalling.value) return isPortable.value ? '打开中...' : '安装中...'
+    if (isReady.value) return isPortable.value ? '打开目录' : '安装'
+    if (isFailed.value) return '重试'
+    return isPortable.value ? '下载独立版' : '更新'
   })
 
   const formattedReleaseBody = computed(() => {
@@ -51,14 +55,17 @@
     isActive.value = false
     setTimeout(() => {
       otherStore.toUpdate = false
-      otherStore.updateDownloadUrl = null
-      otherStore.updateDigest = ''
-      otherStore.updateIsWindows = false
+      otherStore.updateAction = ''
+      otherStore.isRustUpdate = false
       otherStore.releaseBody = ''
       otherStore.autoUpdateStatus = null
       otherStore.autoUpdateProgress = 0
       otherStore.autoUpdateError = null
     }, 400)
+  }
+  const openReleasePage = async () => {
+    const opened = await windowApi.openUpdateDownload?.().catch(() => false)
+    if (!opened) windowApi.toRegister('https://github.com/jinghuashang/Hydrogen-Music/releases')
   }
   const toUpdate = async () => {
     // 已下载完成：用户确认后才启动安装程序
@@ -66,17 +73,20 @@
       otherStore.autoUpdateStatus = 'installing'
       try {
         const r = await windowApi.installUpdate()
-        if (r !== 'started') {
+        if (r === 'shown') {
+          otherStore.autoUpdateStatus = null
+          close()
+        } else if (r !== 'started') {
           otherStore.autoUpdateStatus = 'failed'
-          otherStore.autoUpdateError = '安装程序启动失败'
+          otherStore.autoUpdateError = isPortable.value ? '无法打开下载目录' : '安装程序启动失败'
         }
       } catch (e) {
         otherStore.autoUpdateStatus = 'failed'
-        otherStore.autoUpdateError = '安装程序启动失败'
+        otherStore.autoUpdateError = isPortable.value ? '无法打开下载目录' : '安装程序启动失败'
       }
       return
     }
-    if (otherStore.updateIsWindows) {
+    if (isPortable.value || otherStore.updateAction === 'install') {
       otherStore.autoUpdateStatus = 'downloading'
       otherStore.autoUpdateProgress = 0
       try {
@@ -93,14 +103,7 @@
         otherStore.autoUpdateError = '下载启动失败'
       }
     } else {
-      try {
-        const opened = typeof windowApi.openUpdateDownload === 'function'
-          ? await windowApi.openUpdateDownload()
-          : false
-        if (!opened) windowApi.toRegister("https://github.com/jinghuashang/Hydrogen-Music/releases")
-      } catch (e) {
-        windowApi.toRegister("https://github.com/jinghuashang/Hydrogen-Music/releases")
-      }
+      await openReleasePage()
       close()
     }
   }
@@ -131,10 +134,13 @@
       <div class="update-body">
         <div class="version-info">
           <span class="version-label">最新版本</span>
-          <span class="version-number">{{ versionLabel }}</span>
+          <span class="version-number">{{ otherStore.newVersion }}</span>
         </div>
         <div class="release-body">
-          <div class="release-label">更新内容</div>
+          <div class="release-label">
+            更新内容
+            <button v-if="isPortable" type="button" @click="openReleasePage">查看发布页</button>
+          </div>
           <div class="release-content" v-html="formattedReleaseBody" @click="onReleaseClick"></div>
         </div>
         <div class="download-section" v-if="isAutoDownloading || isReady || isInstalling || isFailed">
@@ -145,12 +151,15 @@
             <span class="progress-text">下载中 {{ autoProgress }}%</span>
             <span class="progress-size" v-if="totalSize">{{ downloadedSize }} / {{ totalSize }}</span>
           </div>
-          <span class="progress-text" v-else-if="isReady">下载完成，点击「安装」继续</span>
-          <span class="progress-text" v-else-if="isInstalling">正在启动安装程序...</span>
+          <span class="progress-text" v-else-if="isReady">{{ isPortable ? '已校验，请从下载目录手动启动独立版' : '下载完成，点击「安装」继续' }}</span>
+          <span class="progress-text" v-else-if="isInstalling">{{ isPortable ? '正在打开下载目录...' : '正在启动安装程序...' }}</span>
           <span class="progress-text error" v-else-if="isFailed">{{ otherStore.autoUpdateError || '更新失败' }}</span>
         </div>
-        <div class="download-section" v-else-if="otherStore.updateIsWindows">
-          <span class="progress-text">准备自动下载更新...</span>
+        <div class="download-section" v-else-if="isPortable">
+          <span class="progress-text">Rust 独立版不会覆盖当前客户端，首次使用需重新登录。</span>
+        </div>
+        <div class="download-section" v-else-if="isRustPage">
+          <span class="progress-text">未找到当前平台可校验的 Rust 独立版，请在发布页选择安装包。</span>
         </div>
       </div>
       <div class="update-actions">
@@ -158,7 +167,7 @@
           {{ isFailed ? '关闭' : '忽略' }}
         </div>
         <div class="btn btn-update" :class="{'btn-downloading': isAutoDownloading || isInstalling}" @click="!isAutoDownloading && !isInstalling && toUpdate()">
-          {{ isAutoDownloading ? '下载中...' : isInstalling ? '安装中...' : isReady ? '安装' : isFailed ? '重试' : '更新' }}
+          {{ buttonText }}
         </div>
       </div>
     </div>
@@ -247,20 +256,36 @@
           }
         }
         .release-body {
+          display: flex;
+          flex-direction: column;
           flex: 1;
-          overflow: hidden;
+          min-height: 0;
           margin-bottom: 12px;
+          text-align: left;
           .release-label {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
             font: 12px SourceHanSansCN-Bold;
             color: rgba(255, 255, 255, 0.5);
             margin-bottom: 6px;
+            button {
+              background: none;
+              padding: 0;
+              border: 0;
+              font: inherit;
+              color: rgba(180, 210, 230, 0.9);
+              cursor: pointer;
+              &:hover { text-decoration: underline; }
+            }
           }
           .release-content {
             font: 12px SourceHanSansCN-Bold;
             color: rgba(255, 255, 255, 0.85);
             line-height: 1.6;
             overflow-y: auto;
-            max-height: 120px;
+            flex: 1;
+            min-height: 0;
             scrollbar-width: none;
             &::-webkit-scrollbar {
               width: 0;
@@ -291,6 +316,7 @@
           }
         }
         .download-section {
+          margin-bottom: 12px;
           .progress-bar {
             width: 100%;
             height: 4px;

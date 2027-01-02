@@ -36,77 +36,48 @@ function resolveUpdateChannel(channel, currentVersion) {
     return normalizeUpdateChannel(channel) || (isPreviewVersion(currentVersion) ? 'preview' : 'stable')
 }
 
-/**
- * 通道内版本比较：
- * - 正式通道沿用 SemVer（同号正式版高于预览版）
- * - 预览通道把正式版视为 build 0，因此同号的更新预览构建（如 Preview 10056）仍可升级
- */
-function isNewerVersion(latest, current, { previewChannel = false } = {}) {
-    const pLatest = parseVersion(latest)
-    const pCurrent = parseVersion(current)
-    if (!pLatest || !pCurrent) {
-        return String(latest).localeCompare(String(current)) > 0
-    }
-    for (const key of ['major', 'minor', 'patch']) {
-        if (pLatest[key] !== pCurrent[key]) return pLatest[key] > pCurrent[key]
-    }
-    if (!previewChannel) return compareVersions(latest, current) > 0
-    const latestBuild = pLatest.preview === null ? 0 : pLatest.preview
-    const currentBuild = pCurrent.preview === null ? 0 : pCurrent.preview
-    return latestBuild > currentBuild
+// 渠道只过滤候选版本；同版本转正后不能再退回预览构建。
+function isNewerVersion(latest, current) {
+    return compareVersions(latest, current) > 0
 }
 
-// 带重定向上限的 HTTPS GET（避免被无限重定向挂死）
-function httpsGetText(urlStr, maxRedirects = 5, timeoutMs = 15000) {
-    return new Promise((resolve, reject) => {
-        const request = (target, redirects) => {
-            if (redirects <= 0) {
-                reject(new Error('重定向次数超限'))
-                return
-            }
-            let parsed
-            try {
-                parsed = new URL(target)
-            } catch {
-                reject(new Error('无效地址'))
-                return
-            }
-            const options = {
-                hostname: parsed.hostname,
-                port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
-                path: parsed.pathname + parsed.search,
-                headers: {
-                    'User-Agent': 'Hydrogen-Music',
-                    'Accept': 'application/vnd.github.v3+json',
-                },
-            }
-            const req = https.get(options, (res) => {
-                if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-                    res.resume()
-                    let next
-                    try {
-                        next = new URL(res.headers.location, target).toString()
-                    } catch {
-                        reject(new Error('无效重定向'))
-                        return
-                    }
-                    if (!/^https?:\/\//i.test(next)) {
-                        reject(new Error('不支持的下载协议'))
-                        return
-                    }
-                    request(next, redirects - 1)
-                    return
-                }
-                let data = ''
-                res.on('data', (chunk) => data += chunk)
-                res.on('end', () => resolve({ status: res.statusCode, body: data }))
-                res.on('error', reject)
-            })
+// 清单和文件长度只从 GitHub 获取，不能让下载镜像决定校验依据。
+function isGithubReleaseUrl(url) {
+    return url.protocol === 'https:' && !url.port && !url.username && !url.password
+        && ['github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'].includes(url.hostname)
+}
+
+async function githubRequest(url, method = 'GET', timeout = 15000) {
+    let target = new URL(url)
+    for (let redirects = 0; redirects < 5; redirects++) {
+        const res = await new Promise((resolve, reject) => {
+            const req = https.request({
+                hostname: target.hostname,
+                path: target.pathname + target.search,
+                method,
+                headers: { 'User-Agent': 'Hydrogen-Music', Accept: 'application/vnd.github.v3+json' },
+            }, resolve)
             req.on('error', reject)
-            req.setTimeout(timeoutMs, () => req.destroy(new Error('请求超时')))
+            req.setTimeout(timeout, () => req.destroy(new Error('请求超时')))
+            req.end()
+        })
+        const status = res.statusCode
+        if (status >= 300 && status < 400 && res.headers.location) {
+            res.resume()
+            target = new URL(res.headers.location, target)
+            if (!isGithubReleaseUrl(target)) throw new Error('更新地址不可信')
+            continue
         }
-        request(urlStr, maxRedirects)
-    })
+        if (method === 'HEAD' || status !== 200) {
+            res.resume()
+            return { status, size: Number(res.headers['content-length']) }
+        }
+        res.setEncoding('utf8')
+        let body = ''
+        for await (const chunk of res) body += chunk
+        return { status, body }
+    }
+    throw new Error('重定向次数超限')
 }
 
 function decodeXmlEntities(value) {
@@ -120,37 +91,6 @@ function decodeXmlEntities(value) {
         .replace(/&amp;/g, '&')
 }
 
-function httpsHeadStatus(urlStr, maxRedirects = 5, timeoutMs = 8000) {
-    return new Promise((resolve) => {
-        const head = (target, redirects) => {
-            if (redirects <= 0) return resolve(0)
-            let parsed
-            try { parsed = new URL(target) } catch { return resolve(0) }
-            const req = https.request({
-                hostname: parsed.hostname,
-                port: parsed.port || 443,
-                path: parsed.pathname + parsed.search,
-                method: 'HEAD',
-                timeout: timeoutMs,
-                headers: { 'User-Agent': 'Hydrogen-Music' },
-            }, (res) => {
-                res.resume()
-                if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-                    let next
-                    try { next = new URL(res.headers.location, target).toString() } catch { return resolve(0) }
-                    head(next, redirects - 1)
-                    return
-                }
-                resolve(res.statusCode || 0)
-            })
-            req.on('error', () => resolve(0))
-            req.on('timeout', () => { try { req.destroy() } catch {} resolve(0) })
-            req.end()
-        }
-        head(urlStr, maxRedirects)
-    })
-}
-
 function parseLatestYml(text) {
     const content = String(text || '')
     const version = (content.match(/^version:\s*['"]?([^'"\s]+)['"]?\s*$/m) || [])[1]
@@ -160,158 +100,175 @@ function parseLatestYml(text) {
     return sha512 ? { version: version || '', sha512, size } : null
 }
 
-/**
- * GitHub API 匿名额度（60 次/小时）耗尽时，改读 releases.atom + latest.yml，
- * 两者都不受 API 配额限制；摘要为 electron-builder 生成的 sha512。
- */
-async function fetchLatestGithubReleaseFallback({ allowPrerelease = false } = {}) {
-    try {
-        const feed = await httpsGetText('https://github.com/jinghuashang/Hydrogen-Music/releases.atom', 5, 12000)
-        if (feed.status !== 200 || !feed.body) return null
-        const entries = [...feed.body.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map((m) => m[1])
-        const candidates = []
-        for (const entry of entries) {
-            const link = entry.match(/<link[^>]*href="([^"]*\/releases\/tag\/([^"]+))"/i)
-            if (!link) continue
-            const tag = decodeXmlEntities(link[2])
-            const version = tag.replace(/^v/i, '')
-            if (!parseVersion(version)) continue
-            if (!allowPrerelease && isPreviewVersion(version)) continue
-            const content = entry.match(/<content[^>]*>([\s\S]*?)<\/content>/i)
-            candidates.push({
-                tag,
-                version,
-                body: content ? decodeXmlEntities(content[1]).trim() : '',
-                html_url: decodeXmlEntities(link[1]),
-            })
-        }
-        candidates.sort((a, b) => (
-            isNewerVersion(a.version, b.version, { previewChannel: allowPrerelease }) ? -1
-                : isNewerVersion(b.version, a.version, { previewChannel: allowPrerelease }) ? 1
-                    : 0
-        ))
-        for (const candidate of candidates) {
-            const base = `https://github.com/jinghuashang/Hydrogen-Music/releases/download/${encodeURIComponent(candidate.tag)}`
-            let yml
-            try {
-                const res = await httpsGetText(`${base}/latest.yml`, 5, 9000)
-                if (res.status !== 200) continue
-                yml = parseLatestYml(res.body)
-            } catch { continue }
-            if (!yml || (yml.version && yml.version !== candidate.version)) continue
-            const assetName = `Hydrogen.Music.Setup.${candidate.version}.exe`
-            const assetUrl = `${base}/${encodeURIComponent(assetName)}`
-            const status = await httpsHeadStatus(assetUrl, 5, 7000)
-            if (status < 200 || status >= 400) continue
-            return {
-                release: {
-                    tag_name: candidate.tag,
-                    body: candidate.body,
-                    html_url: candidate.html_url,
-                    assets: [{
-                        name: assetName,
-                        browser_download_url: assetUrl,
-                        digest: `sha512:${yml.sha512}`,
-                        size: yml.size || 0,
-                    }],
-                },
-            }
-        }
-    } catch (_) {}
+const GITHUB_RELEASES_PAGE = 'https://github.com/jinghuashang/Hydrogen-Music/releases'
+const MAX_RUST_BYTES = 300 * 1024 * 1024
+
+function desktopTag(tag, allowPrerelease) {
+    if (typeof tag !== 'string') return null
+    const isRust = tag.startsWith('rust-v')
+    if (isRust && !allowPrerelease) return null
+    const version = isRust ? tag.slice('rust-v'.length) : tag.replace(/^v/i, '')
+    const parsed = parseVersion(version)
+    if (!parsed || (!allowPrerelease && parsed.preview !== null)) return null
+    if (isRust) {
+        const { base, preview } = parsed
+        if (preview !== null && (!Number.isSafeInteger(preview) || preview < 1)) return null
+        if (version !== (preview === null ? base : `${base}-preview.${preview}`)) return null
+    }
+    return { tag, version, isRust }
+}
+
+function rustPackage(version, platform, arch) {
+    // Preview 00002 起沿用桌面端文件名；Rust 入口只下载绿色版，不匹配 Setup。
+    const legacy = version === '0.3.0-preview.1'
+    if (platform === 'win32' && arch === 'x64') {
+        return legacy ? `hydrogen-music-rust-${version}-windows-x64.exe` : `Hydrogen.Music.${version}.exe`
+    }
+    if (platform === 'darwin' && (arch === 'arm64' || arch === 'x64')) {
+        return legacy ? `hydrogen-music-rust-${version}-macos-${arch}.zip` : `Hydrogen.Music-${version}-${arch}-mac.zip`
+    }
+    if (!legacy && platform === 'linux' && arch === 'x64') return `Hydrogen.Music-${version}-linux-x64.AppImage`
     return null
 }
 
-// 依次尝试官方源获取最新 release（元数据只信任 GitHub 官方 API，限额时回退 Atom + latest.yml）
-async function fetchLatestGithubRelease({ allowPrerelease = false } = {}) {
-    const repo = 'https://api.github.com/repos/jinghuashang/Hydrogen-Music'
-    const candidates = [`${repo}/releases?per_page=30`, `${repo}/releases/latest`]
+function packageName({ version, isRust }, platform, arch) {
+    return isRust ? rustPackage(version, platform, arch) : `Hydrogen.Music.Setup.${version}.exe`
+}
 
-    for (const url of candidates) {
+function releaseAsset(release, info, platform, arch) {
+    const name = packageName(info, platform, arch)
+    if (!name || !Array.isArray(release.assets)) return null
+    const url = `${GITHUB_RELEASES_PAGE}/download/${info.tag}/${name}`
+    const file = release.assets.find(a => a?.name === name && a.browser_download_url === url)
+    if (!file || !info.isRust) return file ?? null
+    if (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > MAX_RUST_BYTES
+        || typeof file.digest !== 'string' || !/^sha256:[a-fA-F0-9]{64}$/.test(file.digest)) return null
+    return file
+}
+
+function selectGithubRelease(releases, { allowPrerelease = false, platform = process.platform, arch = process.arch } = {}) {
+    let best = null
+    for (const release of releases) {
+        if (!release || release.draft || (!allowPrerelease && release.prerelease)) continue
+        const info = desktopTag(release.tag_name, allowPrerelease)
+        if (!info || (best && !isNewerVersion(info.version, best.version))) continue
+        const asset = releaseAsset(release, info, platform, arch)
+        // Rust 先选版本，再决定能否直接下载。缺包时保留新版发布页，不能退回旧包或 Setup。
+        if (!asset && !info.isRust) continue
+        best = { release, asset, version: info.version, isRust: info.isRust }
+    }
+    return best
+}
+
+async function atomAsset(info, platform, arch) {
+    const name = packageName(info, platform, arch)
+    if (!name) return null
+    const base = `${GITHUB_RELEASES_PAGE}/download/${info.tag}`
+    const manifest = await githubRequest(`${base}/${info.isRust ? 'SHA256SUMS.txt' : 'latest.yml'}`, 'GET', 9000)
+    if (manifest.status !== 200) return null
+    const url = `${base}/${name}`
+    const asset = { name, browser_download_url: url }
+    if (info.isRust) {
+        for (const [, hash, file] of manifest.body.matchAll(/^([a-fA-F0-9]{64}) [ *](.+)$/gm)) {
+            if (file === name) {
+                asset.digest = `sha256:${hash}`
+                break
+            }
+        }
+        if (!asset.digest) return null
+    } else {
+        const yml = parseLatestYml(manifest.body)
+        if (!yml || (yml.version && yml.version !== info.version)) return null
+        asset.digest = `sha512:${yml.sha512}`
+        asset.size = yml.size
+    }
+    const head = await githubRequest(url, 'HEAD', 7000)
+    if (head.status !== 200) return null
+    if (info.isRust) asset.size = head.size
+    return asset
+}
+
+// GitHub API 限额时，从 Atom 找标签；两个桌面版本使用不同的校验清单。
+async function fetchLatestGithubReleaseFallback(options = {}) {
+    const { allowPrerelease = false, platform = process.platform, arch = process.arch } = options
+    let feed
+    try {
+        feed = await githubRequest(`${GITHUB_RELEASES_PAGE}.atom`, 'GET', 12000)
+    } catch { return null }
+    if (feed.status !== 200 || !feed.body) return null
+    const candidates = []
+    for (const [, entry] of feed.body.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
+        const link = entry.match(/<link[^>]*href="[^"]*\/releases\/tag\/([^"]+)"/i)
+        if (!link) continue
+        const info = desktopTag(decodeXmlEntities(link[1]), allowPrerelease)
+        if (!info) continue
+        const content = entry.match(/<content[^>]*>([\s\S]*?)<\/content>/i)
+        candidates.push({ ...info, body: content ? decodeXmlEntities(content[1]).trim() : '' })
+    }
+    candidates.sort((a, b) => compareVersions(b.version, a.version))
+    for (const info of candidates) {
+        const asset = await atomAsset(info, platform, arch).catch(() => null)
+        if (!asset && !info.isRust) continue
+        return selectGithubRelease([{
+            tag_name: info.tag, body: info.body, html_url: `${GITHUB_RELEASES_PAGE}/tag/${info.tag}`,
+            assets: asset ? [asset] : [],
+        }], options)
+    }
+    return null
+}
+
+async function fetchLatestGithubRelease(options = {}) {
+    const repo = 'https://api.github.com/repos/jinghuashang/Hydrogen-Music'
+    const urls = [`${repo}/releases?per_page=30`]
+    // /latest 不含预览版，不能让它提前截断预览渠道的 Atom 回退。
+    if (!options.allowPrerelease) urls.push(`${repo}/releases/latest`)
+    for (const url of urls) {
         try {
-            const { status, body } = await httpsGetText(url)
+            const { status, body } = await githubRequest(url)
             if (status !== 200) continue
             const data = JSON.parse(body)
-            const releases = Array.isArray(data) ? data : [data]
-            let best = null
-            for (const release of releases) {
-                if (!release || !release.tag_name || release.draft) continue
-                if (!allowPrerelease && release.prerelease) continue
-                const candidate = String(release.tag_name).replace(/^v/i, '')
-                // 只考虑桌面客户端版本（排除 Android 专用 Release 和非桌面资产）
-                if (!parseVersion(candidate)) continue
-                if (!pickExeAsset(release)) continue
-                if (!best) {
-                    best = release
-                    continue
-                }
-                const currentBest = String(best.tag_name).replace(/^v/i, '')
-                if (isNewerVersion(candidate, currentBest, { previewChannel: allowPrerelease })) best = release
-            }
-            if (best) return { release: best }
-        } catch (_) {}
+            const best = selectGithubRelease(Array.isArray(data) ? data : [data], options)
+            if (best) return best
+        } catch { continue }
     }
-    return fetchLatestGithubReleaseFallback({ allowPrerelease })
+    return fetchLatestGithubReleaseFallback(options)
 }
 
-function pickExeAsset(release) {
-    const assets = Array.isArray(release?.assets) ? release.assets : []
-    return assets.find((a) => a && typeof a.name === 'string' && a.name.includes('Setup') && a.name.endsWith('.exe'))
-        || assets.find((a) => a && typeof a.name === 'string' && a.name.endsWith('.exe'))
-        || null
-}
-
-const GITHUB_RELEASES_PAGE = 'https://github.com/jinghuashang/Hydrogen-Music/releases'
-
-async function checkGithubUpdate({
-    currentVersion,
-    allowPrerelease,
-    platform,
-    useMirror,
-}) {
-    const fetched = await fetchLatestGithubRelease({ allowPrerelease })
-    if (!fetched) {
-        return { hasUpdate: false, error: '网络连接失败，请手动查看更新' }
-    }
-    const { release } = fetched
-    const latestVersion = String(release.tag_name || '').replace(/^v/i, '')
-    if (!isNewerVersion(latestVersion, currentVersion, { previewChannel: allowPrerelease })) {
-        return { hasUpdate: false, version: latestVersion, sourceUsed: useMirror ? 'githubMirror' : 'github' }
-    }
-    const exeAsset = pickExeAsset(release)
-    if (!exeAsset) {
-        return { hasUpdate: false, error: '未找到安装包' }
-    }
-    if (!/^(sha256:[a-f0-9]{64}|sha512:[A-Za-z0-9+/]+={0,2})$/.test(String(exeAsset.digest || ''))) {
-        return { hasUpdate: false, error: '更新包缺少校验摘要' }
-    }
+async function checkGithubUpdate(options) {
+    const { currentVersion, platform = process.platform, useMirror } = options
+    const fetched = await fetchLatestGithubRelease(options)
+    if (!fetched) return { hasUpdate: false, error: '网络连接失败，请手动查看更新' }
+    const { release, version, asset, isRust } = fetched
+    const sourceUsed = useMirror ? 'githubMirror' : 'github'
+    if (!isNewerVersion(version, currentVersion)) return { hasUpdate: false, version, sourceUsed }
     const pending = {
-        version: latestVersion,
-        remoteUrl: exeAsset.browser_download_url,
-        digest: exeAsset.digest,
-        savePath: null,
-        source: 'github',
-        openUrl: release.html_url || GITHUB_RELEASES_PAGE,
-        useMirror: useMirror === true,
+        action: 'page', version, isRust, source: 'github',
+        openUrl: `${GITHUB_RELEASES_PAGE}/tag/${release.tag_name}`,
+    }
+    if (asset && (isRust || platform === 'win32')) {
+        if (!isRust && !/^(sha256:[a-f0-9]{64}|sha512:[A-Za-z0-9+/]+={0,2})$/.test(String(asset.digest || ''))) {
+            return { hasUpdate: false, error: '更新包缺少校验摘要' }
+        }
+        pending.action = isRust ? 'portable' : 'install'
+        pending.remoteUrl = asset.browser_download_url
+        pending.digest = isRust ? asset.digest.toLowerCase() : asset.digest
+        pending.useMirror = useMirror === true
+        if (isRust) pending.size = asset.size
     }
     return {
         hasUpdate: true,
-        version: latestVersion,
-        versionDisplay: displayVersion(latestVersion),
+        version,
+        versionDisplay: displayVersion(version),
         releaseBody: release.body || '',
-        isWindows: platform === 'win32',
+        sourceUsed,
         pending,
-        sourceUsed: useMirror ? 'githubMirror' : 'github',
     }
 }
 
-/**
- * 统一检查更新入口。
- * @returns {Promise<{hasUpdate:boolean,version?:string,versionDisplay?:string,releaseBody?:string,isWindows?:boolean,pending?:object,sourceUsed?:string,error?:string,warning?:string}>}
- */
 async function checkUpdate({
     currentVersion,
     source = 'official',
-    channel: requestedChannel = '',
+    channel = '',
     platform = process.platform,
     arch = process.arch,
     cdk = mirrorChyan.DEFAULT_CDK,
@@ -320,121 +277,67 @@ async function checkUpdate({
     logger = null,
 } = {}) {
     const normalizedSource = normalizeUpdateSource(source)
-    const resolvedChannel = resolveUpdateChannel(requestedChannel, currentVersion)
-    const allowPrerelease = resolvedChannel === 'preview'
-    const channel = allowPrerelease ? 'beta' : 'stable'
-    const warn = (msg) => {
-        try { (logger?.warn || console.warn)(msg) } catch {}
-    }
+    const allowPrerelease = resolveUpdateChannel(channel, currentVersion) === 'preview'
+    const options = { currentVersion, allowPrerelease, platform, arch, useMirror: normalizedSource !== 'github' }
+    if (normalizedSource !== 'official') return checkGithubUpdate(options)
 
-    if (normalizedSource === 'official') {
-        const mirror = await mirrorChyan.fetchLatestMirror({
-            cdk,
-            channel,
-            platform,
-            arch,
-            hosts,
-            timeoutMs,
-        })
-        if (mirror.ok) {
-            const latestVersion = mirror.version
-            if (allowPrerelease && mirror.releaseChannel === 'stable') {
-                // 官方源当前平台只有正式版：预览渠道继续尝试 GitHub 的预览 Release
-                warn('[update] 官方源暂无当前平台预览版，尝试 GitHub 预览通道')
-                const previewFallback = await checkGithubUpdate({
-                    currentVersion,
-                    allowPrerelease: true,
-                    platform,
-                    useMirror: true,
-                })
-                if (previewFallback.hasUpdate && isPreviewVersion(previewFallback.version)) {
-                    return previewFallback
-                }
-            }
-            if (!latestVersion || !parseVersion(latestVersion)) {
-                warn('[update] 官方源返回了无法识别的版本号，回退 GitHub 更新源')
-            } else if (!isNewerVersion(latestVersion, currentVersion, { previewChannel: allowPrerelease })) {
-                return {
-                    hasUpdate: false,
-                    version: latestVersion,
-                    sourceUsed: 'official',
-                }
-            } else if (mirror.url && mirror.digest) {
-                const pending = {
-                    version: latestVersion,
-                    remoteUrl: mirror.url,
-                    digest: mirror.digest,
-                    savePath: null,
-                    source: 'official',
-                    openUrl: mirror.url,
-                    useMirror: false,
-                }
-                return {
-                    hasUpdate: true,
-                    version: latestVersion,
-                    versionDisplay: displayVersion(latestVersion),
-                    releaseBody: mirror.releaseNote || '',
-                    isWindows: platform === 'win32',
-                    pending,
-                    sourceUsed: 'official',
-                }
-            } else {
-                // 官方源已确认有新版本，但没给可用下载地址 / 摘要：按集成要求回退 GitHub 下载源
-                warn('[update] 官方源未返回可用下载地址或校验摘要，回退 GitHub 更新源')
-                const fallback = await checkGithubUpdate({
-                    currentVersion,
-                    allowPrerelease,
-                    platform,
-                    useMirror: true,
-                })
-                if (fallback.hasUpdate) {
-                    return { ...fallback, warning: `官方源有新版本 ${displayVersion(latestVersion)}，但未返回可用下载包，已切换至 GitHub 更新源` }
-                }
-                if (fallback.error) return { ...fallback, error: `官方源有新版本但未返回可用下载包；${fallback.error}` }
-                return {
-                    hasUpdate: false,
-                    error: `发现新版本 ${displayVersion(latestVersion)}，官方源暂不可下载，请切换其他更新源`,
-                }
-            }
-        } else {
-            // 当前平台无包 / 网络失败 / CDK 等错误：保留项目原有 GitHub 更新入口
-            const noPlatform = mirror.code === 8001 || mirror.noPlatform === true
-            warn(`[update] 官方源检查失败（${mirror.code}${noPlatform ? ' 无当前平台包' : ''}），回退 GitHub 更新源`)
-        }
+    // 预览包可能只在 GitHub 发布，不能因为官方源已返回旧版就停止检查。
+    const [mirror, github] = await Promise.all([
+        mirrorChyan.fetchLatestMirror({ cdk, channel: allowPrerelease ? 'beta' : 'stable', platform, arch, hosts, timeoutMs }),
+        allowPrerelease ? checkGithubUpdate(options) : null,
+    ])
+    const { version } = mirror
+    if (!mirror.ok || !parseVersion(version) || (!allowPrerelease && isPreviewVersion(version))) {
+        const warning = `[update] 官方源未提供有效版本（${mirror.code ?? 'VERSION'}），回退 GitHub 更新源`
+        if (logger?.warn) logger.warn(warning)
+        else console.warn(warning)
+        return github ?? checkGithubUpdate(options)
     }
-
-    // GitHub 通道：official 回退时沿用自动/自定义镜像设置（由 getFastestMirror 决定实际前缀），
-    // githubMirror 使用镜像，github 使用直连
-    const useMirror = normalizedSource === 'githubMirror' || normalizedSource === 'official'
-    const github = await checkGithubUpdate({
-        currentVersion,
-        allowPrerelease,
-        platform,
-        useMirror,
-    })
-    if (github.hasUpdate) {
-        return { ...github, sourceUsed: useMirror ? 'githubMirror' : 'github' }
+    if (github?.hasUpdate) {
+        // 官方源可能返回补零的构建号；同号独立版也不能当作 Electron 安装器。
+        const order = compareVersions(github.version, version)
+        if (order > 0 || (order === 0 && github.pending.isRust)) return github
     }
-    if (github.error) {
-        if (normalizedSource === 'official') {
-            return { hasUpdate: false, error: github.error }
+    if (!isNewerVersion(version, currentVersion)) {
+        if (github?.error) return github
+        return { hasUpdate: false, version, sourceUsed: 'official' }
+    }
+    if (!mirror.url || !mirror.digest) {
+        const fallback = github ?? await checkGithubUpdate(options)
+        if (fallback.hasUpdate) {
+            return { ...fallback, warning: `官方源有新版本 ${displayVersion(version)}，但未返回可用下载包，已切换至 GitHub 更新源` }
         }
-        return { hasUpdate: false, error: github.error }
+        return { hasUpdate: false, error: `发现新版本 ${displayVersion(version)}，官方源暂不可下载，请切换其他更新源` }
     }
     return {
-        hasUpdate: false,
-        version: github.version,
-        sourceUsed: github.sourceUsed,
+        hasUpdate: true,
+        version,
+        versionDisplay: displayVersion(version),
+        releaseBody: mirror.releaseNote || '',
+        sourceUsed: 'official',
+        pending: {
+            action: platform === 'win32' ? 'install' : 'page',
+            version,
+            remoteUrl: mirror.url,
+            digest: mirror.digest,
+            source: 'official',
+            openUrl: mirror.url,
+            useMirror: false,
+        },
     }
 }
 
-async function verifyFileDigest(filePath, expectedDigest) {
+async function verifyFileDigest(filePath, expectedDigest, expectedSize) {
     const raw = String(expectedDigest || '').trim()
     const idx = raw.indexOf(':')
     if (idx <= 0) return false
     const algorithm = raw.slice(0, idx).toLowerCase()
     const expected = raw.slice(idx + 1)
     if (!['sha256', 'sha512'].includes(algorithm) || !expected) return false
+    if (expectedSize !== undefined) {
+        const stat = await fs.promises.lstat(filePath)
+        if (!stat.isFile() || stat.size !== expectedSize) return false
+    }
     const actual = await new Promise((resolve, reject) => {
         const hash = crypto.createHash(algorithm)
         fs.createReadStream(filePath)
@@ -453,12 +356,10 @@ module.exports = {
     normalizeUpdateChannel,
     resolveUpdateChannel,
     isNewerVersion,
-    httpsGetText,
-    httpsHeadStatus,
+    isGithubReleaseUrl,
     parseLatestYml,
     fetchLatestGithubRelease,
     fetchLatestGithubReleaseFallback,
-    pickExeAsset,
     checkGithubUpdate,
     checkUpdate,
     verifyFileDigest,

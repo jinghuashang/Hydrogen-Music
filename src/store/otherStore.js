@@ -92,10 +92,9 @@ export const useOtherStore = defineStore('otherStore', {
           videoIsFull: false,
           searchResult: {},
           toUpdate: false,
-          newVersion: null,
-          updateDownloadUrl: null,
-          updateDigest: '',
-          updateIsWindows: false,
+          newVersion: '',
+          updateAction: '',
+          isRustUpdate: false,
           releaseBody: '',
           autoUpdateStatus: null,
           autoUpdateProgress: 0,
@@ -105,6 +104,18 @@ export const useOtherStore = defineStore('otherStore', {
         }
     },
     actions: {
+        showUpdate(notice, automatic = false) {
+            this.newVersion = notice.versionDisplay
+            this.updateAction = notice.action
+            this.isRustUpdate = notice.isRust === true
+            this.releaseBody = notice.releaseBody || ''
+            this.autoUpdateStatus = automatic && notice.action === 'install' ? 'downloading' : null
+            this.autoUpdateProgress = 0
+            this.autoUpdateTotalSize = ''
+            this.autoUpdateDownloadedSize = ''
+            this.autoUpdateError = null
+            this.toUpdate = true
+        },
         // setRem() {
         //     const scale = this.screenWidth / 16
         //     const htmlWidth = document.documentElement.clientWidth || document.body.clientWidth
