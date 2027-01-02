@@ -2078,7 +2078,7 @@ checksum = "62d75c6c4b2ce8385bdbe2bd2355b3df6a50f75d42b18d460d05c6e094c025b3"
 
 [[package]]
 name = "hydrogen-music"
-version = "0.3.0-preview.1"
+version = "0.3.0-preview.2"
 dependencies = [
  "ab_glyph",
  "axum",

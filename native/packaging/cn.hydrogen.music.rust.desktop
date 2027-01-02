@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Hydrogen Music (Rust)
+Comment=Play local files and stream music
+Comment[zh_CN]=播放本地和在线音乐
+Exec=hydrogen-music %F
+Icon=cn.hydrogen.music.rust
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+MimeType=audio/mpeg;audio/flac;audio/ogg;audio/x-wav;audio/mp4;

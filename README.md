@@ -3,7 +3,7 @@
   <h1>Hydrogen Music · Rust</h1>
   <p>网易云音乐第三方客户端，也能离线管理和播放本地音乐。</p>
   <p>
-    <a href="https://github.com/jinghuashang/Hydrogen-Music/releases/tag/rust-v0.3.0-preview.1"><strong>下载 v0.3.0 Preview 00001</strong></a> ·
+    <a href="https://github.com/jinghuashang/Hydrogen-Music/releases/tag/rust-v0.3.0-preview.2"><strong>下载 v0.3.0 Preview 00002</strong></a> ·
     <a href="#第一次使用">第一次使用</a> ·
     <a href="#从源码构建">从源码构建</a> ·
     <a href="https://github.com/jinghuashang/Hydrogen-Music/tree/main">Electron 版</a>
@@ -14,25 +14,44 @@
 
 ## 下载与校验
 
-| 系统 | 预览包 | 使用方法 |
+**Windows 免安装运行**：下载 [Hydrogen.Music.0.3.0-preview.2.exe](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.2/Hydrogen.Music.0.3.0-preview.2.exe)，双击即可启动。它是绿色单文件，不是 Setup 安装程序，不需要解压或另装 VC++ 运行库。默认仍在用户目录保存设置，登录凭据保存在系统凭据库中。
+
+| 系统 | 下载 | 使用方法 |
 | --- | --- | --- |
-| Windows x64 | [便携 ZIP](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.1/hydrogen-music-rust-0.3.0-preview.1-windows-x64.zip) · [独立 EXE](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.1/hydrogen-music-rust-0.3.0-preview.1-windows-x64.exe) | 解压后运行，或直接启动 EXE，无需安装。 |
-| macOS · Apple Silicon | [arm64 ZIP](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.1/hydrogen-music-rust-0.3.0-preview.1-macos-arm64.zip) | 解压后将 `Hydrogen Music.app` 拖到「应用程序」。 |
-| macOS · Intel | [x64 ZIP](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.1/hydrogen-music-rust-0.3.0-preview.1-macos-x64.zip) | 与 Apple Silicon 版相同，请按处理器选择。 |
+| Windows x64 | [Setup 安装版](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.2/Hydrogen.Music.Setup.0.3.0-preview.2.exe) · [ZIP 压缩包](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.2/Hydrogen.Music-0.3.0-preview.2-win.zip) | Setup 可选目录、创建快捷方式并支持卸载；ZIP 解压后运行 `Hydrogen Music.exe`。 |
+| macOS · Apple Silicon | [DMG](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.2/Hydrogen.Music-0.3.0-preview.2-arm64.dmg) · [ZIP](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.2/Hydrogen.Music-0.3.0-preview.2-arm64-mac.zip) | 打开磁盘映像或解压，将 `Hydrogen Music.app` 拖到「应用程序」。 |
+| macOS · Intel | [DMG](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.2/Hydrogen.Music-0.3.0-preview.2-x64.dmg) · [ZIP](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.2/Hydrogen.Music-0.3.0-preview.2-x64-mac.zip) | 操作与 Apple Silicon 版相同，请按处理器选择。 |
+| Linux x64 | [DEB](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.2/Hydrogen.Music-0.3.0-preview.2-linux-x64.deb) · [RPM](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.2/Hydrogen.Music-0.3.0-preview.2-linux-x64.rpm) · [AppImage](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.2/Hydrogen.Music-0.3.0-preview.2-linux-x64.AppImage) | Ubuntu / Debian 系用 DEB，Fedora 系用 RPM；免安装选 AppImage。 |
 
 这是预览版。Windows 程序没有发布者签名，macOS 包使用本地签名，未经 Apple 公证。若系统阻止打开，请先确认下载来源和校验值，或自行从源码构建。不要关闭系统安全保护。
 
-从同一发布页下载 [SHA256SUMS.txt](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.1/SHA256SUMS.txt)，按文件名核对摘要：
+从同一发布页下载 [SHA256SUMS.txt](https://github.com/jinghuashang/Hydrogen-Music/releases/download/rust-v0.3.0-preview.2/SHA256SUMS.txt)，在下载目录按文件名核对摘要：
 
 ```powershell
 # Windows PowerShell
-Get-FileHash .\hydrogen-music-rust-0.3.0-preview.1-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\Hydrogen.Music.0.3.0-preview.2.exe -Algorithm SHA256
 ```
 
 ```sh
-# macOS
-shasum -a 256 hydrogen-music-rust-0.3.0-preview.1-macos-*.zip
+# macOS：把文件名换成下载的版本
+shasum -a 256 Hydrogen.Music-0.3.0-preview.2-arm64.dmg
+# Linux：只核对当前目录中已下载的包
+sha256sum --check --ignore-missing SHA256SUMS.txt
 ```
+
+**Linux 安装**：以下命令三选一。程序面向带 ALSA 和图形桌面的 x86_64 系统，基于 Ubuntu 24.04 构建；较旧的 glibc 可能不兼容。安装后从应用菜单或 `hydrogen-music` 启动。
+
+```sh
+# Ubuntu / Debian
+sudo apt install ./Hydrogen.Music-0.3.0-preview.2-linux-x64.deb
+# Fedora
+sudo dnf install ./Hydrogen.Music-0.3.0-preview.2-linux-x64.rpm
+# AppImage：不用 sudo。没有 FUSE 时可在运行命令末尾加 --appimage-extract-and-run
+chmod +x Hydrogen.Music-0.3.0-preview.2-linux-x64.AppImage
+./Hydrogen.Music-0.3.0-preview.2-linux-x64.AppImage
+```
+
+Linux 使用窗口内快捷键，暂不支持系统托盘和全局快捷键。更新器提供 Windows 绿色版、macOS ZIP 或 Linux AppImage；使用安装版时，请从发布页下载对应安装包升级。
 
 后续版本见 [Rust 预览版列表](https://github.com/jinghuashang/Hydrogen-Music/releases?q=rust-v)。在「设置 → 更新渠道」选择「预览版」后，点「检查更新」。客户端只识别 Rust 标签，按当前系统和架构匹配下载包，并校验文件长度与 SHA-256。已有配置保留原先选择的更新渠道。
 
@@ -69,7 +88,7 @@ shasum -a 256 hydrogen-music-rust-0.3.0-preview.1-macos-*.zip
 
 ## 从源码构建
 
-安装 Rust stable 和平台链接工具。Windows 使用 MSVC 工具链，安装 Visual Studio 的「使用 C++ 的桌面开发」和 Windows SDK；macOS 安装 Xcode Command Line Tools。请从仓库根目录执行命令，编译时会嵌入仓库中的字体、图标和识曲模块。
+安装 Rust stable 和平台链接工具。Windows 使用 MSVC 工具链，安装 Visual Studio 的「使用 C++ 的桌面开发」和 Windows SDK；macOS 安装 Xcode Command Line Tools；Ubuntu 安装 `build-essential pkg-config libasound2-dev libwayland-dev libdbus-1-dev nasm`。请从仓库根目录执行命令，编译时会嵌入仓库中的字体、图标和识曲模块。
 
 ```sh
 git clone --branch rust --single-branch https://github.com/jinghuashang/Hydrogen-Music.git
@@ -110,7 +129,7 @@ cargo run --locked --manifest-path native/Cargo.toml -p hydrogen-music --no-defa
 
 预览版本以 [桌面包清单](native/hydrogen/Cargo.toml) 为准，提交时同步更新 `native/Cargo.lock`。例如 `0.3.0-preview.1` 显示为 `v0.3.0 Preview 00001`。构建号仅在显示时补零。
 
-将提交推至 `rust` 后，在该提交创建带发布说明的附注标签（如 `rust-v0.3.0-preview.1`）并推送。用 `git tag -a --cleanup=verbatim` 保留说明中的 Markdown 标题。普通分支推送不会发包。Actions 核对分支和版本，按 `hydrogen-music-rust-<版本>-<系统>-<架构>` 命名下载包，三个平台全部成功后连同校验清单发布为 **Pre-release**，不替换正式版 Latest。后续预览请递增构建号，不要移动已发布的标签。
+将提交推至 `rust`。打包脚本或工作流有变更时，先等分支验包通过，再为同一提交创建带发布说明的附注标签（如 `rust-v0.3.0-preview.2`）并推送。用 `git tag -a --cleanup=verbatim` 保留说明中的 Markdown 标题。分支推送不会发包。标签工作流核对分支和版本，复用同一提交近期通过的构建或重新构建。Windows、两种 macOS 架构和 Linux 的 10 个下载包全部就绪后，连同校验清单发布为 **Pre-release**，不替换正式版 Latest。后续预览请递增构建号，不要移动已发布的标签。
 
 ## 许可与致谢
 

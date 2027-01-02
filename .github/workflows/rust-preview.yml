@@ -3,10 +3,17 @@ run-name: Rust Preview · ${{ github.ref_name }}
 
 on:
   push:
+    branches: [rust]
     tags: ['rust-v*-preview.*']
+    # 修改打包逻辑时先在分支验包。标签推送不受 paths 限制。
+    paths:
+      - '.github/workflows/rust-preview.yml'
+      - 'native/packaging/**'
+      - 'scripts/rust-preview.cjs'
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: rust-preview-${{ github.ref }}
@@ -14,11 +21,12 @@ concurrency:
 
 jobs:
   version:
-    if: github.event.created && !github.event.deleted
+    if: ${{ !github.event.deleted && (github.ref_type == 'branch' || github.event.created) }}
     runs-on: ubuntu-latest
     outputs:
       title: ${{ steps.meta.outputs.title }}
-      prefix: ${{ steps.meta.outputs.prefix }}
+      version: ${{ steps.meta.outputs.version }}
+      checked_run: ${{ steps.meta.outputs.checked_run }}
       base: ${{ steps.meta.outputs.base }}
       build: ${{ steps.meta.outputs.build }}
     steps:
@@ -29,14 +37,26 @@ jobs:
       - name: Verify Rust branch, release notes and Cargo version
         id: meta
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          if [[ "$GITHUB_REF_TYPE" == branch ]]; then
+            node scripts/rust-preview.cjs --check >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           git fetch --no-tags origin rust
           git merge-base --is-ancestor HEAD FETCH_HEAD
           git rev-parse --verify "refs/tags/${GITHUB_REF_NAME}^{tag}"
           node scripts/rust-preview.cjs "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          # 仅复用本仓库 rust 分支、同一提交、同一工作流近期通过的构建。
+          checked=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/rust-preview.yml/runs" \
+            -f branch=rust -f event=push -f status=success -f head_sha="$(git rev-parse HEAD)" \
+            -f created=">=$(date -u -d '5 days ago' +%F)" -f per_page=1 --jq '.workflow_runs[0].id // empty')
+          echo "checked_run=$checked" >> "$GITHUB_OUTPUT"
 
   package:
     needs: version
+    if: needs.version.outputs.checked_run == ''
     name: Package ${{ matrix.platform }}
     strategy:
       fail-fast: false
@@ -48,13 +68,18 @@ jobs:
           - runner: macos-15-intel
             platform: macos-arm64
             target: aarch64-apple-darwin
+            arch: arm64
           - runner: macos-15-intel
             platform: macos-x64
             target: x86_64-apple-darwin
+            arch: x64
+          - runner: ubuntu-24.04
+            platform: linux-x64
+            target: x86_64-unknown-linux-gnu
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
-      PACKAGE: ${{ needs.version.outputs.prefix }}-${{ matrix.platform }}
+      VERSION: ${{ needs.version.outputs.version }}
       TARGET: ${{ matrix.target }}
       BASE_VERSION: ${{ needs.version.outputs.base }}
       PREVIEW_BUILD: ${{ needs.version.outputs.build }}
@@ -62,27 +87,60 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install Linux audio, windowing and packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libasound2-dev libxkbcommon-x11-0 libwayland-dev \
+            libgl1-mesa-dri libegl1 libgl1 libxrandr2 libxi6 libxcursor1 libx11-6 libdbus-1-dev \
+            pkg-config nasm dpkg-dev rpm rpm2cpio cpio desktop-file-utils imagemagick squashfs-tools xvfb xauth xdotool
       - name: Test and build native desktop
         shell: bash
         working-directory: native
         run: |
           rustup target add "$TARGET"
-          cargo test --locked --release -p hydrogen-music --lib -- updates::tests desktop::profile::tests
-          if [[ "$RUNNER_OS" == "macOS" ]]; then
+          if [[ "$RUNNER_OS" == macOS ]]; then
             export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
             export MACOSX_DEPLOYMENT_TARGET=11.0
           fi
-          cargo build --locked --release --target "$TARGET" -p hydrogen-music --bin hydrogen-music
-      - name: Package portable Windows executable
+          export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS='-C target-feature=+crt-static'
+          if [[ "$TARGET" != aarch64-apple-darwin ]]; then
+            cargo test --locked --release --target "$TARGET" -p hydrogen-music --lib -- updates::tests desktop::profile::tests
+          fi
+          if [[ "$RUNNER_OS" != Windows ]]; then
+            cargo build --locked --release --target "$TARGET" -p hydrogen-music --bin hydrogen-music
+          fi
+      - name: Build and verify standalone EXE, ZIP and NSIS setup
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Path out | Out-Null
-          Copy-Item "native/target/$env:TARGET/release/hydrogen-music.exe" "out/$env:PACKAGE.exe"
-          Compress-Archive -Path "out/$env:PACKAGE.exe", 'LICENSE', 'native/hydrogen/assets/*-OFL.txt' -DestinationPath "out/$env:PACKAGE.zip"
+          ./native/packaging/windows.ps1 -Version $env:VERSION -OutputDir out -WorkDir "$env:RUNNER_TEMP/packages"
+          $install = "$env:RUNNER_TEMP/Installed Music"
+          $setup = "out/Hydrogen.Music.Setup.$env:VERSION.exe"
+          $p = Start-Process $setup -ArgumentList "/S /D=$install" -Wait -PassThru
+          $exe = "$install/Hydrogen Music Rust.exe"
+          if ($p.ExitCode -ne 0 -or (Get-FileHash $exe).Hash -ne (Get-FileHash "out/Hydrogen.Music.$env:VERSION.exe").Hash) {
+            throw 'Installed program differs from standalone binary'
+          }
+          $p = Start-Process "$install/Uninstall Hydrogen Music Rust.exe" -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or (Test-Path $exe)) { throw 'Uninstall failed' }
+      - name: Build and verify DEB, RPM and AppImage
+        if: runner.os == 'Linux'
+        run: |
+          bash native/packaging/linux.sh
+          sudo apt-get install -y --no-install-recommends ./out/*.deb
+          export HYDROGEN_DATA_DIR="$RUNNER_TEMP/profile"
+          xvfb-run -a bash -euc '
+            /usr/bin/hydrogen-music &
+            player=$!
+            trap "kill $player" EXIT
+            timeout 45s xdotool search --sync --onlyvisible --name "Hydrogen Music"
+          '
       - name: Bundle and sign macOS app
         if: runner.os == 'macOS'
         shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
         run: |
           app='Hydrogen Music.app'
           contents="$app/Contents"
@@ -111,7 +169,14 @@ jobs:
           plutil -lint "$contents/Info.plist"
           codesign --deep --force --sign - "$app"
           codesign --verify --deep --strict "$app"
-          ditto -c -k --keepParent "$app" "out/$PACKAGE.zip"
+          test "$(lipo -archs "$contents/MacOS/hydrogen-music")" = "${ARCH/x64/x86_64}"
+          package="out/Hydrogen.Music-$VERSION-$ARCH"
+          ditto -c -k --keepParent "$app" "$package-mac.zip"
+          mkdir disk
+          mv "$app" disk/
+          ln -s /Applications disk/Applications
+          hdiutil create -volname 'Hydrogen Music' -srcfolder disk -format UDZO -fs HFS+ "$package.dmg"
+          hdiutil verify "$package.dmg"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-${{ matrix.platform }}
@@ -122,8 +187,12 @@ jobs:
 
   publish:
     needs: [version, package]
+    if: >-
+      !cancelled() && github.ref_type == 'tag' && needs.version.result == 'success' &&
+      (needs.package.result == 'success' || needs.version.outputs.checked_run != '')
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -132,6 +201,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.version.outputs.checked_run || github.run_id }}
           path: out
           pattern: rust-*
           merge-multiple: true
@@ -140,14 +211,19 @@ jobs:
         working-directory: out
         env:
           TITLE: ${{ needs.version.outputs.title }}
-          PREFIX: ${{ needs.version.outputs.prefix }}
+          VERSION: ${{ needs.version.outputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          files=("$PREFIX-windows-x64.exe" "$PREFIX-"{windows-x64,macos-arm64,macos-x64}.zip)
+          files=(
+            "Hydrogen.Music.$VERSION.exe" "Hydrogen.Music.Setup.$VERSION.exe" "Hydrogen.Music-$VERSION-win.zip"
+            "Hydrogen.Music-$VERSION-"{arm64,x64}{.dmg,-mac.zip}
+            "Hydrogen.Music-$VERSION-linux-x64."{deb,rpm,AppImage}
+          )
           for file in "${files[@]}"; do
             test -s "$file"
             if [[ "$file" == *.zip ]]; then unzip -tq "$file"; fi
           done
+          unzip -p "Hydrogen.Music-$VERSION-win.zip" 'Hydrogen Music.exe' | cmp - "Hydrogen.Music.$VERSION.exe"
           sha256sum "${files[@]}" > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" "${files[@]}" SHA256SUMS.txt \
             --verify-tag --title "$TITLE" --prerelease --latest=false --notes-from-tag

@@ -1,6 +1,6 @@
 [package]
 name = "hydrogen-music"
-version = "0.3.0-preview.1"
+version = "0.3.0-preview.2"
 edition = "2021"
 publish = false
 default-run = "hydrogen-music"

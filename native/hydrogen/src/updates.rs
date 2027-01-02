@@ -38,21 +38,16 @@ pub struct Release {
     pub newer: bool,
     pub asset: Option<Asset>,
 }
-fn filename(version: &Version) -> String {
-    let arch = match std::env::consts::ARCH {
-        "x86_64" => "x64",
-        "aarch64" => "arm64",
-        n => n,
-    };
-    let suffix = if cfg!(target_os = "macos") {
-        ".zip"
-    } else {
-        std::env::consts::EXE_SUFFIX
-    };
-    format!(
-        "hydrogen-music-rust-{version}-{}-{arch}{suffix}",
-        std::env::consts::OS
-    )
+
+// 只自动下载独立运行包，不把安装器或其他架构的文件当成当前程序启动。
+fn package_name(version: &Version, os: &str, arch: &str) -> Option<String> {
+    Some(match (os, arch) {
+        ("windows", "x86_64") => format!("Hydrogen.Music.{version}.exe"),
+        ("macos", "aarch64") => format!("Hydrogen.Music-{version}-arm64-mac.zip"),
+        ("macos", "x86_64") => format!("Hydrogen.Music-{version}-x64-mac.zip"),
+        ("linux", "x86_64") => format!("Hydrogen.Music-{version}-linux-x64.AppImage"),
+        _ => return None,
+    })
 }
 // 正式通道使用 SemVer；预览通道把同号正式版视为构建 0。
 fn compare(a: &Version, b: &Version, preview: bool) -> std::cmp::Ordering {
@@ -72,6 +67,29 @@ fn compare(a: &Version, b: &Version, preview: bool) -> std::cmp::Ordering {
         )
     };
     key(a).cmp(&key(b))
+}
+
+fn release_asset(release: &Value, version: &Version) -> Option<Asset> {
+    let name = package_name(version, std::env::consts::OS, std::env::consts::ARCH)?;
+    let url = format!("{REPO}/download/{TAG_PREFIX}{version}/{name}");
+    let file = release["assets"]
+        .as_array()?
+        .iter()
+        .find(|file| file["name"] == name && file["browser_download_url"] == url)?;
+    let digest = file["digest"].as_str()?.strip_prefix("sha256:")?;
+    let size = file["size"].as_u64()?;
+    if digest.len() != 64
+        || !digest.bytes().all(|b| b.is_ascii_hexdigit())
+        || !(1..=300 * 1024 * 1024).contains(&size)
+    {
+        return None;
+    }
+    Some(Asset {
+        name,
+        url,
+        digest: digest.to_ascii_lowercase(),
+        size,
+    })
 }
 
 fn select(list: &Value, preview: bool) -> Result<Release> {
@@ -98,31 +116,7 @@ fn select(list: &Value, preview: bool) -> Result<Release> {
         })
         .max_by(|a, b| compare(&a.0, &b.0, preview))
         .ok_or("此通道暂无版本")?;
-    let name = filename(&v);
-    let url = format!("{REPO}/download/{TAG_PREFIX}{v}/{name}");
-    let asset = r["assets"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find_map(|file| {
-            if file["name"] != name || file["browser_download_url"] != url {
-                return None;
-            }
-            let digest = file["digest"].as_str()?.strip_prefix("sha256:")?;
-            let size = file["size"].as_u64()?;
-            if digest.len() != 64
-                || !digest.bytes().all(|b| b.is_ascii_hexdigit())
-                || !(1..=300 * 1024 * 1024).contains(&size)
-            {
-                return None;
-            }
-            Some(Asset {
-                name: name.clone(),
-                url: url.clone(),
-                digest: digest.to_ascii_lowercase(),
-                size,
-            })
-        });
+    let asset = release_asset(r, &v);
     Ok(Release {
         newer: compare(
             &v,
@@ -359,31 +353,67 @@ mod tests {
 
     #[test]
     fn preview_label_is_padded_but_download_links_use_canonical_semver() {
-        let name = filename(&Version::parse("0.3.0-preview.1").unwrap());
-        assert!(name.starts_with("hydrogen-music-rust-0.3.0-preview.1-"));
+        let name = filename(&Version::parse("0.3.0-preview.2").unwrap());
         let mut data = serde_json::json!([{
-            "tag_name": "rust-v0.3.0-preview.1", "prerelease": true,
+            "tag_name": "rust-v0.3.0-preview.2", "prerelease": true,
             "assets": [{
                 "name": name, "size": 1024, "digest": format!("sha256:{}", "ab".repeat(32)),
-                "browser_download_url": format!("{REPO}/download/rust-v0.3.0-preview.1/{name}")
+                "browser_download_url": format!("{REPO}/download/rust-v0.3.0-preview.2/{name}")
             }]
         }]);
         let release = select(&data, true).unwrap();
-        assert_eq!(display_version(&release.version), "v0.3.0 Preview 00001");
-        assert_eq!(release.page, format!("{REPO}/tag/rust-v0.3.0-preview.1"));
+        assert_eq!(display_version(&release.version), "v0.3.0 Preview 00002");
+        assert_eq!(release.page, format!("{REPO}/tag/rust-v0.3.0-preview.2"));
         assert_eq!(release.asset.unwrap().name, name);
         assert!(select(&data, false).is_err());
 
         // 即使下载目录正确，也不能把上个版本的同平台包当成新版。
-        data[0]["tag_name"] = "rust-v0.3.0-preview.2".into();
+        data[0]["tag_name"] = "rust-v0.3.0-preview.3".into();
         data[0]["assets"][0]["browser_download_url"] =
-            format!("{REPO}/download/rust-v0.3.0-preview.2/{name}").into();
+            format!("{REPO}/download/rust-v0.3.0-preview.3/{name}").into();
         assert!(select(&data, true).unwrap().asset.is_none());
         assert_eq!(
             display_version("0.3.0-preview.10057"),
             "v0.3.0 Preview 10057"
         );
         assert_eq!(display_version("0.3.0"), "v0.3.0");
+    }
+
+    fn filename(version: &Version) -> String {
+        package_name(version, std::env::consts::OS, std::env::consts::ARCH).unwrap()
+    }
+
+    #[test]
+    fn updates_use_the_portable_package_for_each_supported_platform() {
+        let version = Version::parse("0.3.0-preview.2").unwrap();
+        for (os, arch, file) in [
+            ("windows", "x86_64", "Hydrogen.Music.0.3.0-preview.2.exe"),
+            (
+                "macos",
+                "aarch64",
+                "Hydrogen.Music-0.3.0-preview.2-arm64-mac.zip",
+            ),
+            (
+                "macos",
+                "x86_64",
+                "Hydrogen.Music-0.3.0-preview.2-x64-mac.zip",
+            ),
+            (
+                "linux",
+                "x86_64",
+                "Hydrogen.Music-0.3.0-preview.2-linux-x64.AppImage",
+            ),
+        ] {
+            assert_eq!(package_name(&version, os, arch).as_deref(), Some(file));
+        }
+        assert!(package_name(&version, "windows", "aarch64").is_none());
+        assert!(package_name(&version, "linux", "aarch64").is_none());
+        let setup = format!("Hydrogen.Music.Setup.{version}.exe");
+        let release = serde_json::json!({"assets":[{
+            "name": setup, "digest": format!("sha256:{}", "12".repeat(32)), "size": 1024,
+            "browser_download_url": format!("{REPO}/download/{TAG_PREFIX}{version}/{setup}")
+        }]});
+        assert!(release_asset(&release, &version).is_none());
     }
 
     #[test]

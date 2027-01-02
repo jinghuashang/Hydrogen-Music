@@ -8,10 +8,10 @@ const metadata = JSON.parse(execFileSync('cargo', [
 const { version } = metadata.packages.find(pkg => pkg.name === 'hydrogen-music')
 const parsed = parseVersion(version)
 const tag = `rust-${tagName(version)}`
-if (!Number.isSafeInteger(parsed?.preview) || parsed.preview < 1 || process.argv[2] !== tag) {
+if (!Number.isSafeInteger(parsed?.preview) || parsed.preview < 1 || ![tag, '--check'].includes(process.argv[2])) {
     throw new Error(`请使用与 Rust 预览版本一致的标签：${tag}（构建号从 1 开始）`)
 }
 console.log(`title=${releaseTitle(version)}`)
-console.log(`prefix=hydrogen-music-rust-${version}`)
+console.log(`version=${version}`)
 console.log(`base=${parsed.base}`)
 console.log(`build=${parsed.preview}`)
